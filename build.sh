@@ -8,19 +8,26 @@ POST_METADATA_FILTER="_filters/page-metadata.lua"
 SITEMAP_PATHS=(fireberegner/index.html realkreditberegner/index.html)
 
 page() {
-    local src=$1 out=$2 title=$3 page=$4 description=$5
+    local src=$1 out=$2 title=$3 page=$4 description=$5 index=${6:-yes}
+    local noindex=()
+    if [[ $index == no ]]; then
+        noindex=(--metadata noindex=true)
+    fi
     echo "$out"
     mkdir -p "$(dirname "$out")"
     pandoc "$src" \
-        --from=html \
+        --from=html+raw_html \
         --template="_templates/page.html" \
         --metadata title="$title" \
         --metadata page="$page" \
         --metadata description="$description" \
         --include-in-header="$HEAD" \
         --include-before-body="$NAV" \
+        ${noindex[@]+"${noindex[@]}"} \
         --output="$out"
-    SITEMAP_PATHS+=("$out")
+    if [[ $index == yes ]]; then
+        SITEMAP_PATHS+=("$out")
+    fi
 }
 
 # Pages
@@ -33,7 +40,9 @@ page _pages/photos.html photos/index.html "Photos" photos \
 page _pages/tools.html tools/index.html "Tools" tools \
     "Free tools by Martin Hansen: a Danish FIRE calculator, a Danish mortgage calculator, a Firefox add-on and a YNAB bank sync."
 page _pages/lightning.html lightning/index.html "Lightning node" lightning \
-    "Connection addresses for thunderf, a Bitcoin Lightning routing node run by Martin Hansen."
+    "Connection addresses for thunderf, a Bitcoin Lightning routing node run by Martin Hansen." no
+page _pages/guide.html guide/index.html "Guidebook" guide \
+    "Martin Hansen's recommended places in Copenhagen." no
 
 # Posts
 while IFS= read -r md; do

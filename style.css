@@ -621,3 +621,35 @@ footer a:hover {
     columns: 2;
   }
 }
+
+/* Guidebook */
+
+.guide-map {
+  height: 420px;
+  margin-block: 1.5rem 2rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.guide-map .leaflet-popup-content p {
+  margin: 0.25rem 0 0;
+}
+
+/* Leaflet sets display: block on markers, so this selector must be more
+   specific than the Leaflet rule. */
+.leaflet-marker-icon.guide-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+/* A line height of 1 keeps the emoji glyph box equal to its font size, so
+   flexbox can center it. */
+.guide-pin span {
+  font-size: 16px;
+  line-height: 1;
+}
