@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="../assets/calculator.css" />
     <link rel="stylesheet" href="./styles.css" />
     <script
       src="https://cdn.counter.dev/script.js"
@@ -74,7 +75,7 @@
       <p id="error" class="error-message" role="alert" hidden></p>
 
       <div class="dashboard">
-        <section class="planner-card" aria-labelledby="planner-heading">
+        <section class="card planner-card" aria-labelledby="planner-heading">
           <form id="fire-form">
             <div class="form-surface">
               <fieldset id="plan-section" data-step-section="plan-section">
@@ -147,16 +148,16 @@
                       required
                     />
                   </label>
-                  <label class="inflation-field">
+                  <label class="toggle-field">
                     <span>Hævningsbeløbet er</span>
-                    <span class="inflation-input">
+                    <span class="toggle-input">
                       <b id="withdrawal-tax-state">Efter skat</b>
                       <input
                         name="withdrawalAfterTax"
                         type="checkbox"
                         checked
                       />
-                      <span class="inflation-switch" aria-hidden="true"></span>
+                      <span class="toggle-switch" aria-hidden="true"></span>
                     </span>
                   </label>
                 </div>
@@ -299,7 +300,7 @@
                       value="50.000"
                       required
                   /></label>
-                  <label class="inflation-field">
+                  <label class="toggle-field">
                     <span
                       >Inflationsregulering
                       <i
@@ -307,17 +308,17 @@
                         >i</i
                       ></span
                     >
-                    <span class="inflation-input">
+                    <span class="toggle-input">
                       <b id="inflation-state">Følger inflationen</b>
                       <input
                         name="contributionsFollowInflation"
                         type="checkbox"
                         checked
                       />
-                      <span class="inflation-switch" aria-hidden="true"></span>
+                      <span class="toggle-switch" aria-hidden="true"></span>
                     </span>
                   </label>
-                  <label class="inflation-field">
+                  <label class="toggle-field">
                     <span
                       >Omdiriger pension
                       <i
@@ -325,13 +326,13 @@
                         >i</i
                       ></span
                     >
-                    <span class="inflation-input">
+                    <span class="toggle-input">
                       <b id="pension-redirect-state">Omdirigeres ikke</b>
                       <input
                         name="redirectPensionContributionsToFreeFunds"
                         type="checkbox"
                       />
-                      <span class="inflation-switch" aria-hidden="true"></span>
+                      <span class="toggle-switch" aria-hidden="true"></span>
                     </span>
                   </label>
                 </div>
@@ -856,7 +857,7 @@
         </section>
 
         <div id="results" hidden>
-          <aside class="result-card" aria-labelledby="result-heading">
+          <aside class="card result-card" aria-labelledby="result-heading">
             <header>
               <p>Din plan</p>
               <h2 id="result-heading">

@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="../assets/calculator.css" />
     <link rel="stylesheet" href="./styles.css" />
     <script
       src="https://cdn.counter.dev/script.js"
@@ -26,152 +27,158 @@
     ></script>
   </head>
   <body>
-    <main class="shell">
-      <header class="intro">
+    <main class="page-shell">
+      <header class="page-header-copy">
         <h1>Optionsberegner</h1>
         <p>Skat af aktieoptioner efter ligningslovens § 7P, § 28 og § 16.</p>
       </header>
 
       <div class="layout">
         <form class="card inputs" id="inputs" novalidate>
-          <fieldset class="three-up">
+          <fieldset>
             <legend>Optioner</legend>
-            <label class="field">
-              <span>Antal optioner</span>
-              <span class="input-suffix"
-                ><input
-                  name="count"
-                  type="text"
-                  inputmode="numeric"
-                  data-number-format="integer"
-                  data-step="100"
-                  value="1.000"
-                /><b>stk.</b></span
-              >
-            </label>
-            <label class="field">
-              <span>Strike</span>
-              <span class="input-suffix"
-                ><input
-                  name="strike"
-                  type="text"
-                  inputmode="decimal"
-                  data-number-format="decimal"
-                  data-step="10"
-                  value="100"
-                /><b>kr.</b></span
-              >
-              <small>pr. aktie</small>
-            </label>
-            <label class="field">
-              <span>Tildelingsværdi</span>
-              <span class="input-suffix"
-                ><input
-                  name="grantValue"
-                  type="text"
-                  inputmode="decimal"
-                  data-number-format="decimal"
-                  data-step="5"
-                  value="30"
-                /><b>kr.</b></span
-              >
-              <small>pr. option</small>
-            </label>
+            <div class="form-grid three-up">
+              <label class="field">
+                <span>Antal optioner</span>
+                <span class="input-suffix"
+                  ><input
+                    name="count"
+                    type="text"
+                    inputmode="numeric"
+                    data-number-format="integer"
+                    data-step="100"
+                    value="1.000"
+                  /><b>stk.</b></span
+                >
+              </label>
+              <label class="field">
+                <span>Strike</span>
+                <span class="input-suffix"
+                  ><input
+                    name="strike"
+                    type="text"
+                    inputmode="decimal"
+                    data-number-format="decimal"
+                    data-step="10"
+                    value="100"
+                  /><b>kr.</b></span
+                >
+                <small>pr. aktie</small>
+              </label>
+              <label class="field">
+                <span>Tildelingsværdi</span>
+                <span class="input-suffix"
+                  ><input
+                    name="grantValue"
+                    type="text"
+                    inputmode="decimal"
+                    data-number-format="decimal"
+                    data-step="5"
+                    value="30"
+                  /><b>kr.</b></span
+                >
+                <small>pr. option</small>
+              </label>
+            </div>
           </fieldset>
 
           <fieldset>
             <legend>Kurser</legend>
-            <label class="field">
-              <span>Kurs ved udnyttelse</span>
-              <span class="input-suffix"
-                ><input
-                  name="exercisePrice"
-                  type="text"
-                  inputmode="decimal"
-                  data-number-format="decimal"
-                  data-step="10"
-                  value="200"
-                /><b>kr.</b></span
-              >
-              <small>pr. aktie</small>
-            </label>
-            <label class="field">
-              <span>Kurs ved salg</span>
-              <span class="input-suffix"
-                ><input
-                  name="salePrice"
-                  type="text"
-                  inputmode="decimal"
-                  data-number-format="decimal"
-                  data-step="10"
-                  value="250"
-                /><b>kr.</b></span
-              >
-              <small>pr. aktie</small>
-            </label>
+            <div class="form-grid">
+              <label class="field">
+                <span>Kurs ved udnyttelse</span>
+                <span class="input-suffix"
+                  ><input
+                    name="exercisePrice"
+                    type="text"
+                    inputmode="decimal"
+                    data-number-format="decimal"
+                    data-step="10"
+                    value="200"
+                  /><b>kr.</b></span
+                >
+                <small>pr. aktie</small>
+              </label>
+              <label class="field">
+                <span>Kurs ved salg</span>
+                <span class="input-suffix"
+                  ><input
+                    name="salePrice"
+                    type="text"
+                    inputmode="decimal"
+                    data-number-format="decimal"
+                    data-step="10"
+                    value="250"
+                  /><b>kr.</b></span
+                >
+                <small>pr. aktie</small>
+              </label>
+            </div>
           </fieldset>
 
           <fieldset>
             <legend>Forudsætninger</legend>
-            <label class="field">
-              <span>Årsløn før skat</span>
-              <span class="input-suffix"
-                ><input
-                  name="baseSalary"
-                  type="text"
-                  inputmode="numeric"
-                  data-number-format="integer"
-                  data-step="10000"
-                  value="600.000"
-                /><b>kr.</b></span
-              >
-              <small>før AM-bidrag, uden optionerne</small>
-            </label>
-            <label class="field">
-              <span>Kommuneskat</span>
-              <span class="input-suffix"
-                ><input
-                  name="municipalRate"
-                  type="number"
-                  min="0"
-                  max="40"
-                  step="0.1"
-                  value="25"
-                  inputmode="decimal"
-                /><b>%</b></span
-              >
-            </label>
-            <label class="field">
-              <span>Kirkeskat</span>
-              <span class="input-suffix"
-                ><input
-                  name="churchRate"
-                  type="number"
-                  min="0"
-                  max="40"
-                  step="0.1"
-                  value="0"
-                  inputmode="decimal"
-                /><b>%</b></span
-              >
-            </label>
-            <label class="field">
-              <span>Loft for § 7P</span>
-              <select name="limitRate">
-                <option value="0.1">10 % af årslønnen</option>
-                <option value="0.2">20 %, ordning for de fleste ansatte</option>
-                <option value="0.5">50 %, mindre vækstselskab</option>
-              </select>
-            </label>
-            <label class="toggle-field">
-              <span>Civilstand</span>
-              <span class="toggle-input">
-                <b id="married-state">Ugift</b>
-                <input name="married" type="checkbox" />
-                <span class="toggle-switch" aria-hidden="true"></span>
-              </span>
-              <small>Gifte har dobbelt grænse for aktieindkomst.</small>
-            </label>
+            <div class="form-grid">
+              <label class="field">
+                <span>Årsløn før skat</span>
+                <span class="input-suffix"
+                  ><input
+                    name="baseSalary"
+                    type="text"
+                    inputmode="numeric"
+                    data-number-format="integer"
+                    data-step="10000"
+                    value="600.000"
+                  /><b>kr.</b></span
+                >
+                <small>før AM-bidrag, uden optionerne</small>
+              </label>
+              <label class="field">
+                <span>Kommuneskat</span>
+                <span class="input-suffix"
+                  ><input
+                    name="municipalRate"
+                    type="number"
+                    min="0"
+                    max="40"
+                    step="0.1"
+                    value="25"
+                    inputmode="decimal"
+                  /><b>%</b></span
+                >
+              </label>
+              <label class="field">
+                <span>Kirkeskat</span>
+                <span class="input-suffix"
+                  ><input
+                    name="churchRate"
+                    type="number"
+                    min="0"
+                    max="40"
+                    step="0.1"
+                    value="0"
+                    inputmode="decimal"
+                  /><b>%</b></span
+                >
+              </label>
+              <label class="field">
+                <span>Loft for § 7P</span>
+                <select name="limitRate">
+                  <option value="0.1">10 % af årslønnen</option>
+                  <option value="0.2">20 %, ordning for de fleste ansatte</option>
+                  <option value="0.5">50 %, mindre vækstselskab</option>
+                </select>
+              </label>
+              <label class="toggle-field">
+                <span>Civilstand</span>
+                <span class="toggle-input">
+                  <b id="married-state">Ugift</b>
+                  <input name="married" type="checkbox" />
+                  <span class="toggle-switch" aria-hidden="true"></span>
+                </span>
+                <small>Gifte har dobbelt grænse for aktieindkomst.</small>
+              </label>
+            </div>
           </fieldset>
         </form>
 
