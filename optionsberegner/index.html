@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Gratis beregner til skat af aktieoptioner i Danmark. Sammenlign ligningslovens § 7P, § 28 og § 16 og se skat og nettogevinst."
+    />
+    <title>Optionsberegner</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%93%88%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script
+      src="https://cdn.counter.dev/script.js"
+      data-id="4095a605-a908-4fd5-bf8f-5900185e9a73"
+      data-utcoffset="1"
+    ></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="intro">
+        <h1>Optionsberegner</h1>
+        <p>Skat af aktieoptioner efter ligningslovens § 7P, § 28 og § 16.</p>
+      </header>
+
+      <div class="layout">
+        <form class="card inputs" id="inputs" novalidate>
+          <fieldset class="three-up">
+            <legend>Optioner</legend>
+            <label class="field">
+              <span>Antal optioner</span>
+              <span class="input-suffix"
+                ><input
+                  name="count"
+                  type="text"
+                  inputmode="numeric"
+                  data-number-format="integer"
+                  data-step="100"
+                  value="1.000"
+                /><b>stk.</b></span
+              >
+            </label>
+            <label class="field">
+              <span>Strike</span>
+              <span class="input-suffix"
+                ><input
+                  name="strike"
+                  type="text"
+                  inputmode="decimal"
+                  data-number-format="decimal"
+                  data-step="10"
+                  value="100"
+                /><b>kr.</b></span
+              >
+              <small>pr. aktie</small>
+            </label>
+            <label class="field">
+              <span>Tildelingsværdi</span>
+              <span class="input-suffix"
+                ><input
+                  name="grantValue"
+                  type="text"
+                  inputmode="decimal"
+                  data-number-format="decimal"
+                  data-step="5"
+                  value="30"
+                /><b>kr.</b></span
+              >
+              <small>pr. option</small>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Kurser</legend>
+            <label class="field">
+              <span>Kurs ved udnyttelse</span>
+              <span class="input-suffix"
+                ><input
+                  name="exercisePrice"
+                  type="text"
+                  inputmode="decimal"
+                  data-number-format="decimal"
+                  data-step="10"
+                  value="200"
+                /><b>kr.</b></span
+              >
+              <small>pr. aktie</small>
+            </label>
+            <label class="field">
+              <span>Kurs ved salg</span>
+              <span class="input-suffix"
+                ><input
+                  name="salePrice"
+                  type="text"
+                  inputmode="decimal"
+                  data-number-format="decimal"
+                  data-step="10"
+                  value="250"
+                /><b>kr.</b></span
+              >
+              <small>pr. aktie</small>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Forudsætninger</legend>
+            <label class="field">
+              <span>Årsløn før skat</span>
+              <span class="input-suffix"
+                ><input
+                  name="baseSalary"
+                  type="text"
+                  inputmode="numeric"
+                  data-number-format="integer"
+                  data-step="10000"
+                  value="600.000"
+                /><b>kr.</b></span
+              >
+              <small>før AM-bidrag, uden optionerne</small>
+            </label>
+            <label class="field">
+              <span>Kommuneskat</span>
+              <span class="input-suffix"
+                ><input
+                  name="municipalRate"
+                  type="number"
+                  min="0"
+                  max="40"
+                  step="0.1"
+                  value="25"
+                  inputmode="decimal"
+                /><b>%</b></span
+              >
+            </label>
+            <label class="field">
+              <span>Kirkeskat</span>
+              <span class="input-suffix"
+                ><input
+                  name="churchRate"
+                  type="number"
+                  min="0"
+                  max="40"
+                  step="0.1"
+                  value="0"
+                  inputmode="decimal"
+                /><b>%</b></span
+              >
+            </label>
+            <label class="field">
+              <span>Loft for § 7P</span>
+              <select name="limitRate">
+                <option value="0.1">10 % af årslønnen</option>
+                <option value="0.2">20 %, ordning for de fleste ansatte</option>
+                <option value="0.5">50 %, mindre vækstselskab</option>
+              </select>
+            </label>
+            <label class="toggle-field">
+              <span>Civilstand</span>
+              <span class="toggle-input">
+                <b id="married-state">Ugift</b>
+                <input name="married" type="checkbox" />
+                <span class="toggle-switch" aria-hidden="true"></span>
+              </span>
+              <small>Gifte har dobbelt grænse for aktieindkomst.</small>
+            </label>
+          </fieldset>
+        </form>
+
+        <section class="card results" aria-live="polite">
+          <h2>Resultat</h2>
+          <div class="equation">
+            <div>
+              <span>Værdi ved udnyttelse</span>
+              <strong id="exercise-value"></strong>
+            </div>
+            <span class="operator" aria-hidden="true">→</span>
+            <div>
+              <span>Værdi ved salg</span>
+              <strong id="sale-value"></strong>
+            </div>
+            <span class="operator" aria-hidden="true">−</span>
+            <div>
+              <span>Strike</span>
+              <strong id="strike-cost"></strong>
+            </div>
+            <span class="operator" aria-hidden="true">=</span>
+            <div>
+              <span>Gevinst før skat</span>
+              <strong id="gain-value" class="gain"></strong>
+            </div>
+          </div>
+
+          <div class="split" id="split" role="img" aria-label="Fordeling af værdien ved salg"></div>
+          <ul class="legend">
+            <li><i class="segment-strike"></i>Strike</li>
+            <li><i class="segment-tax"></i>Skat</li>
+            <li><i class="segment-net"></i>Efter skat</li>
+          </ul>
+
+          <div class="table-wrap">
+            <table id="results-table">
+              <thead>
+                <tr>
+                  <th scope="col"></th>
+                  <th scope="col">§ 7P</th>
+                  <th scope="col">§ 28</th>
+                  <th scope="col">§ 16</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note" id="limit-note" hidden></p>
+        </section>
+      </div>
+
+      <footer class="calculator-notes">
+        <p>
+          <strong>§ 7P:</strong> Gælder, når du og arbejdsgiveren har indgået en
+          skriftlig aftale om, at ordningen følger § 7P. Ingen skat ved
+          tildeling eller udnyttelse. Hele gevinsten (salgskurs − strike) er
+          aktieindkomst ved salg. Den del af optionerne, hvis
+          værdi ved tildeling er over loftet, beskattes efter § 28.
+        </p>
+        <p>
+          <strong>§ 28:</strong> Gælder typisk for aktieoptioner uden en
+          § 7P-aftale, ofte kaldet NSOs. Forskellen mellem kurs og strike ved udnyttelse
+          er løn. Du betaler AM-bidrag og personskat i udnyttelsesåret, også selv
+          om du ikke sælger. Kursændringen efter udnyttelse er aktieindkomst.
+        </p>
+        <p>
+          <strong>§ 16:</strong> Gælder typisk for gratis aktier, fx RSUs, uden en
+          § 7P-aftale. For optioner er det sjældent. Optionens værdi ved tildeling er løn i
+          tildelingsåret. Strike plus den beskattede værdi er anskaffelsessummen,
+          og resten af gevinsten er aktieindkomst.
+        </p>
+        <p>
+          <strong>Forudsætninger:</strong> Beregningen bruger 2027-satserne. Den
+          går ud fra, at du ikke har andre fradrag eller anden aktieindkomst i de
+          samme år, og at et tab kan modregnes fuldt med 27 %. Tab på
+          børsnoterede aktier kan kun modregnes i gevinst på andre børsnoterede
+          aktier. Beregneren er ikke skatterådgivning.
+        </p>
+        <p class="source-link">
+          <a href="https://www.buymeacoffee.com/martinlikesfilter">Buy me a coffee</a>
+          <a href="https://heymartin.net/git/?p=www.git;a=tree;f=optionsberegner;hb=HEAD"
+            >Kildekode</a
+          >
+          <a href="mailto:dontbeevilpls@gmail.com?subject=Re%3A%20Optionsberegner"
+            >dontbeevilpls@gmail.com</a
+          >
+        </p>
+      </footer>
+    </main>
+
+    <script src="./calculations.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -5,7 +5,7 @@ HEAD="_templates/head.html"
 NAV="_templates/nav.html"
 POST_METADATA_FILTER="_filters/page-metadata.lua"
 # Standalone tools are built separately from the Pandoc pages below.
-SITEMAP_PATHS=(fireberegner/index.html realkreditberegner/index.html)
+SITEMAP_PATHS=(fireberegner/index.html realkreditberegner/index.html optionsberegner/index.html)
 
 page() {
     local src=$1 out=$2 title=$3 page=$4 description=$5 index=${6:-yes}
@@ -38,7 +38,7 @@ page _pages/blog.html blog/index.html "Blog" blog \
 page _pages/photos.html photos/index.html "Photos" photos \
     "Travel photos by Martin Hansen."
 page _pages/tools.html tools/index.html "Tools" tools \
-    "Free tools by Martin Hansen: a Danish FIRE calculator, a Danish mortgage calculator, a Firefox add-on and a YNAB bank sync."
+    "Free tools by Martin Hansen: a Danish FIRE calculator, a Danish mortgage calculator, a Danish stock option tax calculator, a Firefox add-on and a YNAB bank sync."
 page _pages/lightning.html lightning/index.html "Lightning node" lightning \
     "Connection addresses for thunderf, a Bitcoin Lightning routing node run by Martin Hansen." no
 page _pages/guide.html guide/index.html "Guidebook" guide \
