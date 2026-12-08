@@ -297,6 +297,7 @@ small {
 .equation {
   display: flex;
   flex-wrap: nowrap;
+  justify-content: space-between;
   align-items: flex-end;
   gap: 4px 12px;
   font-variant-numeric: tabular-nums;

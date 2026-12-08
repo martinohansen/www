@@ -297,6 +297,9 @@
   form.querySelectorAll(".input-suffix input").forEach(addNumberSteppers);
   form.addEventListener("input", render);
   window.addEventListener("resize", fitEquation);
+  // The first fit can run with the fallback font, which is wider than
+  // Instrument Sans and would leave the amounts in millions.
+  document.fonts?.ready.then(fitEquation);
   form.addEventListener("submit", (event) => event.preventDefault());
   render();
 })();
