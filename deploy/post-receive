@@ -13,3 +13,6 @@ make \
   -C /var/www/heymartin.net \
   build \
   ASSET_VERSION="$asset_version"
+
+# A failed submission must not fail the deploy.
+(cd /var/www/heymartin.net && deploy/indexnow.sh) || echo "IndexNow submission failed" >&2
