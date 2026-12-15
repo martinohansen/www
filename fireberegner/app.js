@@ -44,16 +44,9 @@
     ...document.querySelectorAll("[data-optimization-result-only]"),
   ];
   const optimizationHeading = document.querySelector("#optimization-heading");
-  const optimizationComparison = document.querySelector(
-    "#optimization-comparison",
-  );
-  const optimizationFireShift = document.querySelector(
-    "#optimization-fire-shift",
-  );
+  const optimizationStatus = document.querySelector("#optimization-status");
   const optimizationNote = document.querySelector("#optimization-note");
-  const optimizationAllocationBar = document.querySelector(
-    "#optimization-allocation-bar",
-  );
+  const optimizationMethod = document.querySelector("#optimization-method");
   const applyOptimizationButton = document.querySelector("#apply-optimization");
   const contributionLockButtons = [
     ...document.querySelectorAll("[data-lock-contribution]"),
@@ -802,11 +795,32 @@
     optimizationResultOnlyElements.forEach((element) => {
       element.hidden = true;
     });
-    optimizationHeading.textContent = "Vælg faste beløb";
-    optimizationComparison.hidden = false;
+    optimizationHeading.textContent = "";
     optimizationNote.textContent =
-      "Mål 1 er tidligst mulig FIRE. Mål 2 er den laveste årlige pris efter skattebesparelsen. Lås eventuelle faste beløb, og beregn anbefalingen.";
+      "Finder den fordeling af de årlige indbetalinger, der giver den tidligste FIRE-alder. Lås de beløb, der ikke må ændres.";
     applyOptimizationButton.disabled = true;
+    optimizeButtonLabel.textContent = "Beregn anbefaling";
+  }
+
+  function signedAmount(amount) {
+    const rounded = Math.round(amount);
+    if (rounded === 0) {
+      return "±0";
+    }
+    return `${rounded > 0 ? "+" : "−"}${inputNumber.format(Math.abs(rounded))}`;
+  }
+
+  function optimizationStatusText(status, current, recommended) {
+    if (status === "improved" && current.fireAge !== null) {
+      return `${ages.format(current.fireAge - recommended.fireAge)} år tidligere`;
+    }
+    return {
+      improved: "Før blev FIRE ikke nået",
+      "lower-cost": "Samme FIRE-alder til en lavere pris",
+      "larger-reserve": "Samme FIRE-alder og pris med en større reserve",
+      "current-optimal": "Din fordeling er allerede den bedste",
+      "limits-applied": "De ulåste beløb holder sig under 2026-lofterne",
+    }[status];
   }
 
   function renderOptimizationPreview(inputs, calculation) {
@@ -882,85 +896,56 @@
       current,
       recommended,
       annualNetBudget,
-      ratePensionContributionTaxRelief,
       precision,
-      limits,
       evaluatedCandidates,
       lockedContributions,
     } = optimization;
     const lockNote = lockedContributionNote(lockedContributions);
-    const headings = {
-      improved: "Du kan nå FIRE tidligere",
-      "lower-cost": "Samme FIRE til en lavere pris",
-      "larger-reserve": "Samme FIRE og pris med en større reserve",
-      "current-optimal": "Din fordeling er optimal for FIRE og pris",
-      "limits-applied": "De ulåste beløb holder sig under 2026-lofterne",
-    };
-    const valueIds = [
+    const contributionIds = [
       ["rate", "annualRatePensionContribution"],
       ["life-annuity", "annualLifeAnnuityContribution"],
       ["age-savings", "annualAgeSavingsContribution"],
       ["free", "annualFreeFundsContribution"],
+    ];
+    const detailIds = [
       ["net-cost", "annualNetCost"],
       ["tax-saving", "annualPensionTaxSaving"],
       ["reserve", "finalReserveAfterTax"],
     ];
 
-    optimizationHeading.textContent = headings[optimization.status];
-    optimizationComparison.hidden = false;
+    optimizationHeading.textContent =
+      recommended.fireAge === null
+        ? "FIRE nås ikke"
+        : `FIRE fra ${fireAgeLabel(recommended.fireAge)}`;
+    optimizationStatus.textContent = optimizationStatusText(
+      optimization.status,
+      current,
+      recommended,
+    );
     applyOptimizationButton.disabled =
       optimization.status === "current-optimal";
-    setText("optimization-current-fire", fireAgeLabel(current.fireAge));
-    setText("optimization-recommended-fire", fireAgeLabel(recommended.fireAge));
 
-    valueIds.forEach(([id, key]) => {
+    contributionIds.forEach(([id, key]) => {
+      const locked = lockedContributions?.[key];
+      setText(
+        `optimization-recommended-${id}`,
+        locked ? "Låst" : currency.format(recommended[key]),
+      );
+      setText(
+        `optimization-change-${id}`,
+        locked ? "" : signedAmount(recommended[key] - current[key]),
+      );
+    });
+    detailIds.forEach(([id, key]) => {
       setText(`optimization-current-${id}`, currency.format(current[key]));
       setText(
         `optimization-recommended-${id}`,
         currency.format(recommended[key]),
       );
     });
-
-    const safeTotal = Math.max(1, recommended.annualNetCost);
-    const recommendedDeductibleRatePension = Math.min(
-      recommended.annualRatePensionContribution,
-      limits.ratePension,
-    );
-    const recommendedRateNetCost =
-      recommendedDeductibleRatePension *
-        (1 - ratePensionContributionTaxRelief) +
-      Math.max(
-        0,
-        recommended.annualRatePensionContribution -
-          recommendedDeductibleRatePension,
-      );
-    const recommendedDeductibleLifeAnnuity = Math.min(
-      recommended.annualLifeAnnuityContribution,
-      limits.lifeAnnuity,
-    );
-    const recommendedLifeAnnuityNetCost =
-      recommendedDeductibleLifeAnnuity *
-        (1 - ratePensionContributionTaxRelief) +
-      Math.max(
-        0,
-        recommended.annualLifeAnnuityContribution -
-          recommendedDeductibleLifeAnnuity,
-      );
-    optimizationAllocationBar.style.setProperty(
-      "--rate-share",
-      `${(recommendedRateNetCost / safeTotal) * 100}%`,
-    );
-    optimizationAllocationBar.style.setProperty(
-      "--life-share",
-      `${(recommendedLifeAnnuityNetCost / safeTotal) * 100}%`,
-    );
-    optimizationAllocationBar.style.setProperty(
-      "--age-share",
-      `${(recommended.annualAgeSavingsContribution / safeTotal) * 100}%`,
-    );
-    optimizationAllocationBar.style.setProperty(
-      "--free-share",
-      `${(recommended.annualFreeFundsContribution / safeTotal) * 100}%`,
+    setText(
+      "optimization-change-net-cost",
+      `(${signedAmount(recommended.annualNetCost - current.annualNetCost)})`,
     );
 
     const objectiveNote =
@@ -969,7 +954,7 @@
       optimization.status === "limits-applied"
         ? " Din nuværende fordeling overskrider et privat 2026-loft, så de ulåste beløb er flyttet under lofterne."
         : "";
-    optimizationNote.textContent = `${objectiveNote} Der blev beregnet ${inputNumber.format(evaluatedCandidates)} gyldige kombinationer i trin på ${currency.format(precision)} inden for din nuværende årlige pris på ${currency.format(annualNetBudget)}${limitNote}${lockNote}`;
+    optimizationMethod.textContent = `${objectiveNote} Der blev beregnet ${inputNumber.format(evaluatedCandidates)} gyldige kombinationer i trin på ${currency.format(precision)} inden for din nuværende årlige pris på ${currency.format(annualNetBudget)}${limitNote}${lockNote}`;
   }
 
   function workerRequest(worker, message, expectedType) {
@@ -1214,7 +1199,9 @@
       }
     } finally {
       optimizeButton.disabled = false;
-      optimizeButtonLabel.textContent = "Beregn anbefaling";
+      optimizeButtonLabel.textContent = latestOptimization
+        ? "Beregn igen"
+        : "Beregn anbefaling";
       optimizationResult.removeAttribute("aria-busy");
     }
   }
@@ -1241,9 +1228,7 @@
     });
 
     update();
-    optimizationHeading.textContent = "Fordelingen er anvendt";
-    optimizationNote.textContent =
-      "Planen er genberegnet med den anbefalede fordeling.";
+    optimizationStatus.textContent = "Planen bruger nu fordelingen";
     applyOptimizationButton.disabled = true;
   }
 

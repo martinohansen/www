@@ -357,228 +357,6 @@
               </fieldset>
 
               <details
-                id="optimization-section"
-                class="assumptions optimization-disclosure"
-                data-step-section="optimization-section"
-              >
-                <summary>Optimering</summary>
-                <div class="optimization-actions">
-                  <button
-                    id="optimize-contributions"
-                    class="optimization-button"
-                    type="button"
-                    aria-controls="optimization-result"
-                  >
-                    <svg viewBox="0 0 20 20" aria-hidden="true">
-                      <path
-                        d="M3 5.5h11M11.5 2.5l3 3-3 3M17 14.5H6M8.5 11.5l-3 3 3 3"
-                      />
-                    </svg>
-                    <span>Beregn anbefaling</span>
-                  </button>
-                  <button
-                    id="apply-optimization"
-                    class="apply-optimization-button"
-                    type="button"
-                    disabled
-                    data-optimization-result-only
-                    hidden
-                  >
-                    Brug fordelingen
-                  </button>
-                </div>
-                <section
-                  id="optimization-result"
-                  class="optimization-result"
-                  aria-labelledby="optimization-heading"
-                  aria-live="polite"
-                >
-                  <header class="optimization-header">
-                    <div>
-                      <p>Optimeret fordeling</p>
-                      <h3 id="optimization-heading">Vælg faste beløb</h3>
-                    </div>
-                    <div
-                      id="optimization-fire-shift"
-                      class="optimization-fire-shift"
-                      data-optimization-result-only
-                      hidden
-                    >
-                      <span id="optimization-current-fire"></span>
-                      <svg viewBox="0 0 24 12" aria-hidden="true">
-                        <path d="M1 6h20M17 2l4 4-4 4" />
-                      </svg>
-                      <strong id="optimization-recommended-fire"></strong>
-                    </div>
-                  </header>
-                  <div
-                    id="optimization-comparison"
-                    class="optimization-comparison"
-                  >
-                    <div
-                      class="optimization-column-headings"
-                      aria-hidden="true"
-                    >
-                      <span></span><span>Før</span
-                      ><span data-optimization-result-only hidden></span
-                      ><span data-optimization-result-only hidden>Anbefalet</span>
-                    </div>
-                    <dl>
-                      <div class="optimization-row optimization-row-pension">
-                        <dt><i aria-hidden="true"></i>Ratepension</dt>
-                        <dd class="optimization-current-value">
-                          <span id="optimization-current-rate"></span>
-                          <button
-                            class="contribution-lock"
-                            type="button"
-                            data-lock-contribution="annualRatePensionContribution"
-                            data-lock-label="ratepension"
-                            aria-pressed="false"
-                            aria-label="Lås ratepension i optimeringen"
-                            title="Lås ratepension i optimeringen"
-                          >
-                            <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                            <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                          </button>
-                        </dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-rate" data-optimization-result-only hidden></dd>
-                      </div>
-                      <div class="optimization-row optimization-row-pension">
-                        <dt><i aria-hidden="true"></i>Aldersopsparing</dt>
-                        <dd class="optimization-current-value">
-                          <span id="optimization-current-age-savings"></span>
-                          <button
-                            class="contribution-lock"
-                            type="button"
-                            data-lock-contribution="annualAgeSavingsContribution"
-                            data-lock-label="aldersopsparing"
-                            aria-pressed="false"
-                            aria-label="Lås aldersopsparing i optimeringen"
-                            title="Lås aldersopsparing i optimeringen"
-                          >
-                            <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                            <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                          </button>
-                        </dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-age-savings" data-optimization-result-only hidden></dd>
-                      </div>
-                      <div class="optimization-row optimization-row-pension">
-                        <dt><i aria-hidden="true"></i>Livrente</dt>
-                        <dd class="optimization-current-value">
-                          <span id="optimization-current-life-annuity"></span>
-                          <button
-                            class="contribution-lock"
-                            type="button"
-                            data-lock-contribution="annualLifeAnnuityContribution"
-                            data-lock-label="livrente"
-                            aria-pressed="false"
-                            aria-label="Lås livrente i optimeringen"
-                            title="Lås livrente i optimeringen"
-                          >
-                            <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                            <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                          </button>
-                        </dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-life-annuity" data-optimization-result-only hidden></dd>
-                      </div>
-                      <div class="optimization-row optimization-row-free">
-                        <dt><i aria-hidden="true"></i>Frie midler</dt>
-                        <dd class="optimization-current-value">
-                          <span id="optimization-current-free"></span>
-                          <button
-                            class="contribution-lock"
-                            type="button"
-                            data-lock-contribution="annualFreeFundsContribution"
-                            data-lock-label="frie midler"
-                            aria-pressed="false"
-                            aria-label="Lås frie midler i optimeringen"
-                            title="Lås frie midler i optimeringen"
-                          >
-                            <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                            <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
-                              <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
-                              <rect x="3.5" y="7" width="11" height="8" rx="2" />
-                              <path d="M9 10v2" />
-                            </svg>
-                          </button>
-                        </dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-free" data-optimization-result-only hidden></dd>
-                      </div>
-                      <div class="optimization-row optimization-row-tax">
-                        <dt>Årlig pris efter skattebesparelse</dt>
-                        <dd id="optimization-current-net-cost"></dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-net-cost" data-optimization-result-only hidden></dd>
-                      </div>
-                      <div class="optimization-row optimization-row-tax">
-                        <dt>
-                          Skattebesparelse
-                          <i
-                            class="optimization-info-icon"
-                            title="Den anslåede årlige reduktion i indkomstskat fra fradragsberettigede indbetalinger til ratepension og livrente. Beløbet beregnes med den valgte skattebesparelse og kun op til 2026-lofterne. Aldersopsparing og frie midler giver ikke denne skattebesparelse."
-                            >i</i
-                          >
-                        </dt>
-                        <dd id="optimization-current-tax-saving"></dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-tax-saving" data-optimization-result-only hidden></dd>
-                      </div>
-                      <div class="optimization-row optimization-row-reserve">
-                        <dt>Reserve efter skat ved planens slutning</dt>
-                        <dd id="optimization-current-reserve"></dd>
-                        <span data-optimization-result-only hidden aria-hidden="true">→</span>
-                        <dd id="optimization-recommended-reserve" data-optimization-result-only hidden></dd>
-                      </div>
-                    </dl>
-                    <div
-                      id="optimization-allocation-bar"
-                      class="optimization-allocation-bar"
-                      data-optimization-result-only
-                      aria-hidden="true"
-                      hidden
-                    >
-                      <i></i><i></i><i></i><i></i>
-                    </div>
-                  </div>
-                  <footer class="optimization-footer">
-                    <p id="optimization-note"></p>
-                  </footer>
-                </section>
-              </details>
-
-              <details
                 id="returns-section"
                 class="assumptions"
                 data-step-section="returns-section"
@@ -954,6 +732,211 @@
               </p>
               <strong id="result-final-balance"></strong>
             </footer>
+
+            <details
+              id="optimization-section"
+              class="assumptions optimization-disclosure"
+            >
+              <summary>Optimering</summary>
+              <section
+                id="optimization-result"
+                class="optimization-result"
+                aria-labelledby="optimization-heading"
+                aria-live="polite"
+              >
+                <header class="optimization-header">
+                  <h3 id="optimization-heading"></h3>
+                  <p id="optimization-status" data-optimization-result-only hidden></p>
+                  <p id="optimization-note"></p>
+                </header>
+                <dl class="optimization-rows">
+                  <div class="optimization-row optimization-row-pension">
+                    <dt>
+                      <button
+                        class="contribution-lock"
+                        type="button"
+                        data-lock-contribution="annualRatePensionContribution"
+                        data-lock-label="ratepension"
+                        aria-pressed="false"
+                        aria-label="Lås ratepension i optimeringen"
+                        title="Lås ratepension i optimeringen"
+                      >
+                        <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                        <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                      </button>
+                      <i aria-hidden="true"></i>Ratepension
+                    </dt>
+                    <dd>
+                      <span id="optimization-current-rate" class="optimization-current"></span>
+                      <span id="optimization-recommended-rate" class="optimization-recommended" data-optimization-result-only hidden></span>
+                    </dd>
+                    <dd id="optimization-change-rate" class="optimization-change" data-optimization-result-only hidden></dd>
+                  </div>
+                  <div class="optimization-row optimization-row-pension">
+                    <dt>
+                      <button
+                        class="contribution-lock"
+                        type="button"
+                        data-lock-contribution="annualAgeSavingsContribution"
+                        data-lock-label="aldersopsparing"
+                        aria-pressed="false"
+                        aria-label="Lås aldersopsparing i optimeringen"
+                        title="Lås aldersopsparing i optimeringen"
+                      >
+                        <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                        <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                      </button>
+                      <i aria-hidden="true"></i>Aldersopsparing
+                    </dt>
+                    <dd>
+                      <span id="optimization-current-age-savings" class="optimization-current"></span>
+                      <span id="optimization-recommended-age-savings" class="optimization-recommended" data-optimization-result-only hidden></span>
+                    </dd>
+                    <dd id="optimization-change-age-savings" class="optimization-change" data-optimization-result-only hidden></dd>
+                  </div>
+                  <div class="optimization-row optimization-row-pension">
+                    <dt>
+                      <button
+                        class="contribution-lock"
+                        type="button"
+                        data-lock-contribution="annualLifeAnnuityContribution"
+                        data-lock-label="livrente"
+                        aria-pressed="false"
+                        aria-label="Lås livrente i optimeringen"
+                        title="Lås livrente i optimeringen"
+                      >
+                        <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                        <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                      </button>
+                      <i aria-hidden="true"></i>Livrente
+                    </dt>
+                    <dd>
+                      <span id="optimization-current-life-annuity" class="optimization-current"></span>
+                      <span id="optimization-recommended-life-annuity" class="optimization-recommended" data-optimization-result-only hidden></span>
+                    </dd>
+                    <dd id="optimization-change-life-annuity" class="optimization-change" data-optimization-result-only hidden></dd>
+                  </div>
+                  <div class="optimization-row optimization-row-free">
+                    <dt>
+                      <button
+                        class="contribution-lock"
+                        type="button"
+                        data-lock-contribution="annualFreeFundsContribution"
+                        data-lock-label="frie midler"
+                        aria-pressed="false"
+                        aria-label="Lås frie midler i optimeringen"
+                        title="Lås frie midler i optimeringen"
+                      >
+                        <svg class="lock-icon-open" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M11.5 7V5.5a3 3 0 0 0-5.7-1.3" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                        <svg class="lock-icon-closed" viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M6 7V5.5a3 3 0 0 1 6 0V7" />
+                          <rect x="3.5" y="7" width="11" height="8" rx="2" />
+                          <path d="M9 10v2" />
+                        </svg>
+                      </button>
+                      <i aria-hidden="true"></i>Frie midler
+                    </dt>
+                    <dd>
+                      <span id="optimization-current-free" class="optimization-current"></span>
+                      <span id="optimization-recommended-free" class="optimization-recommended" data-optimization-result-only hidden></span>
+                    </dd>
+                    <dd id="optimization-change-free" class="optimization-change" data-optimization-result-only hidden></dd>
+                  </div>
+                </dl>
+                <div class="optimization-totals" data-optimization-result-only hidden>
+                  <p class="optimization-price">
+                    <span>Årlig pris efter skat</span>
+                    <span>
+                      <strong id="optimization-recommended-net-cost"></strong>
+                      <span id="optimization-change-net-cost"></span>
+                    </span>
+                  </p>
+                  <details class="optimization-details">
+                    <summary>Vis skat, reserve og metode</summary>
+                    <dl>
+                    <div>
+                      <dt>Årlig pris før</dt>
+                      <dd id="optimization-current-net-cost"></dd>
+                    </div>
+                    <div>
+                      <dt>Skattebesparelse
+                        <i
+                          class="optimization-info-icon"
+                          title="Den anslåede årlige reduktion i indkomstskat fra fradragsberettigede indbetalinger til ratepension og livrente. Beløbet beregnes med den valgte skattebesparelse og kun op til 2026-lofterne. Aldersopsparing og frie midler giver ikke denne skattebesparelse."
+                          >i</i
+                        >
+                      </dt>
+                      <dd>
+                        <span id="optimization-current-tax-saving"></span> →
+                        <strong id="optimization-recommended-tax-saving"></strong>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Reserve efter skat ved planens slutning</dt>
+                      <dd>
+                        <span id="optimization-current-reserve"></span> →
+                        <strong id="optimization-recommended-reserve"></strong>
+                      </dd>
+                    </div>
+                    </dl>
+                    <p id="optimization-method"></p>
+                  </details>
+                </div>
+              </section>
+              <div class="optimization-actions">
+                <button
+                  id="apply-optimization"
+                  class="apply-optimization-button"
+                  type="button"
+                  disabled
+                  data-optimization-result-only
+                  hidden
+                >
+                  Brug fordelingen
+                </button>
+                <button
+                  id="optimize-contributions"
+                  class="optimization-button"
+                  type="button"
+                  aria-controls="optimization-result"
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path
+                      d="M3 5.5h11M11.5 2.5l3 3-3 3M17 14.5H6M8.5 11.5l-3 3 3 3"
+                    />
+                  </svg>
+                  <span>Beregn anbefaling</span>
+                </button>
+              </div>
+            </details>
           </aside>
 
           <section class="timeline-card" aria-labelledby="timeline-heading">
@@ -1506,6 +1489,6 @@
     <script src="./life-annuity.js?v=20260905-2"></script>
     <script src="./calculations.js?v=20261215-3"></script>
     <script src="./plan-code.js?v=20261215-3"></script>
-    <script src="./app.js?v=20261215-3"></script>
+    <script src="./app.js?v=20261215-4"></script>
   </body>
 </html>
