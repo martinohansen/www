@@ -1,6 +1,6 @@
 importScripts(
   "./life-annuity.js?v=20260905-2",
-  "./calculations.js?v=20260905-3",
+  "./calculations.js?v=20261215-3",
 );
 
 let activeJobId = null;

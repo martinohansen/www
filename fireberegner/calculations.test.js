@@ -247,7 +247,7 @@ assert.throws(
       { ...standardInputs, returnStrategy: "ukendt" },
       asOfDate,
     ),
-  /gyldig afkaststrategi/,
+  /gyldig nedsparingsstrategi/,
 );
 assert.throws(
   () =>

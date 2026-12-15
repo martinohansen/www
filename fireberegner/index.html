@@ -591,31 +591,29 @@
                     role="note"
                   >
                     <span
-                      ><strong>Ingen:</strong> Det forventede afkast bruges i
-                      alle år.</span
+                      ><strong>Fast afkast:</strong> Det forventede afkast bruges
+                      i alle år.</span
                     >
                     <span
                       ><strong>Nedtrapning:</strong> Afkastet sænkes frem mod
                       første hævning og bliver på det defensive niveau.</span
                     >
                     <span
-                      ><strong
-                        ><a
-                          href="https://www.financialplanningassociation.org/article/journal/JAN14-reducing-retirement-risk-rising-equity-glide-path"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          >Obligationstelt</a
-                        >:</strong
-                      >
+                      ><strong>Obligationstelt:</strong>
                       Afkastet sænkes frem mod første hævning og hæves derefter
                       igen.</span
+                    >
+                    <span
+                      ><strong>Lån i frie midler:</strong> Et lån i de frie midler
+                      finansierer en del af FIRE-perioden og betales tilbage af
+                      pensionen.</span
                     >
                   </p>
                   <label class="field"
                     ><span
-                      >Afkaststrategi
+                      >Nedsparingsstrategi
                       <i
-                        title="Vælg, om afkastet skal være fast eller ændre sig omkring første udbetaling."
+                        title="Vælg, hvordan opsparingen skal finansiere årene fra FIRE til sidste pensionsudbetaling: med fast afkast, med et afkast, der ændrer sig omkring første udbetaling, eller med et lån i de frie midler."
                         >i</i
                       ></span
                     ><select
@@ -623,9 +621,10 @@
                       aria-describedby="return-strategy-note"
                       required
                     >
-                      <option value="none">Ingen (fast afkast)</option>
+                      <option value="none">Fast afkast</option>
                       <option value="declining">Nedtrapning</option>
                       <option value="riskTent">Obligationstelt</option>
+                      <option value="securitiesLoan">Lån i frie midler</option>
                     </select></label
                   >
                   <label class="field"
@@ -708,6 +707,52 @@
                         disabled
                         required
                       /><b>år</b></span
+                    ></label
+                  >
+                  <label
+                    id="loan-interest-rate-field"
+                    class="field field-disabled"
+                    aria-disabled="true"
+                    ><span
+                      >Lånerente
+                      <i
+                        title="Den årlige rente før inflation. Standard: Saxos porteføljelån i marts 2026, 1,55 % markedsrente plus 2,75 % tillæg. Renten holdes konstant i prognosen."
+                        >i</i
+                      ></span
+                    ><span class="input-suffix"
+                      ><input
+                        name="loanInterestRate"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value="4.3"
+                        aria-describedby="return-strategy-note"
+                        disabled
+                        required
+                      /><b>%</b></span
+                    ></label
+                  >
+                  <label
+                    id="loan-to-value-field"
+                    class="field field-disabled"
+                    aria-disabled="true"
+                    ><span
+                      >Maks. belåningsgrad
+                      <i
+                        title="Den største andel af de frie midler, som lånet må udgøre. Hvis lånet bliver større, sælger beregningen frie midler. Standard: 80 %, som Saxo giver for store, likvide aktier. Vælg en lavere værdi for at have en buffer til bankens grænse."
+                        >i</i
+                      ></span
+                    ><span class="input-suffix"
+                      ><input
+                        name="loanToValueLimit"
+                        type="number"
+                        min="1"
+                        step="1"
+                        value="80"
+                        aria-describedby="return-strategy-note"
+                        disabled
+                        required
+                      /><b>%</b></span
                     ></label
                   >
                 </div>
@@ -1028,6 +1073,9 @@
                       ><i class="legend-free-funds" aria-hidden="true"></i>Frie
                       midler</span
                     >
+                    <span data-loan-figure hidden
+                      ><i class="legend-loan" aria-hidden="true"></i>Lån</span
+                    >
                   </div>
                 </div>
               </div>
@@ -1053,6 +1101,9 @@
                       <th>Indbetaling</th>
                       <th>Brutto-udb.</th>
                       <th>Netto-udb.</th>
+                      <th data-loan-column hidden>Lån</th>
+                      <th data-loan-column hidden>Optag/afdrag</th>
+                      <th data-loan-column hidden>Belåningsgrad</th>
                       <th>Lagerskat</th>
                       <th>Effektiv skat</th>
                       <th>Udb. fra</th>
@@ -1188,6 +1239,22 @@
                 <dt>Mulig årlig udbetaling i FIRE-perioden</dt>
                 <dd id="bridge-withdrawal"></dd>
               </div>
+              <div data-loan-figure hidden>
+                <dt>Andel af FIRE-udbetaling fra lån</dt>
+                <dd id="loan-share"></dd>
+              </div>
+              <div data-loan-figure hidden>
+                <dt>Største lån</dt>
+                <dd id="max-loan-balance"></dd>
+              </div>
+              <div data-loan-figure hidden>
+                <dt>Højeste belåningsgrad</dt>
+                <dd id="max-loan-to-value"></dd>
+              </div>
+              <div data-loan-figure hidden>
+                <dt>Samlede renter før fradrag</dt>
+                <dd id="total-loan-interest"></dd>
+              </div>
               <div>
                 <dt>Slutdato for pensionsudbetaling</dt>
                 <dd id="final-date"></dd>
@@ -1210,7 +1277,7 @@
           <footer class="calculator-notes">
             <p>
               <strong>Afkast og udbetalinger:</strong> Beregningen bruger den
-              valgte, deterministiske afkaststrategi og viser alle beløb i
+              valgte, deterministiske nedsparingsstrategi og viser alle beløb i
               dagens kroner. Strategierne simulerer ikke markedsudsving eller
               rækkefølgerisiko. Indbetalinger antages at ske midt i hvert
               beregningsår som en tilnærmelse til løbende indbetalinger. Det
@@ -1437,8 +1504,8 @@
     </dialog>
 
     <script src="./life-annuity.js?v=20260905-2"></script>
-    <script src="./calculations.js?v=20260905-3"></script>
-    <script src="./plan-code.js?v=20260905-1"></script>
-    <script src="./app.js?v=20261111-2"></script>
+    <script src="./calculations.js?v=20261215-3"></script>
+    <script src="./plan-code.js?v=20261215-3"></script>
+    <script src="./app.js?v=20261215-3"></script>
   </body>
 </html>

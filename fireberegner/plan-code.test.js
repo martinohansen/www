@@ -33,6 +33,8 @@ const planInputs = {
   withdrawalAfterTax: true,
   contributionsFollowInflation: false,
   redirectPensionContributionsToFreeFunds: true,
+  loanInterestRate: 0.043,
+  loanToValueLimit: 0.8,
 };
 
 function encodedPayload(payload) {
@@ -53,6 +55,15 @@ assert.match(code, /^[A-Za-z0-9_-]+$/);
 assert.equal(code.includes("="), false);
 assert.deepEqual(decodePlan(code), planInputs);
 assert.deepEqual(decodePlan(`  ${code}\n`), planInputs);
+const loanPlanInputs = { ...planInputs, returnStrategy: "securitiesLoan" };
+assert.deepEqual(decodePlan(encodePlan(loanPlanInputs)), loanPlanInputs);
+const preLoanInputs = { ...planInputs };
+delete preLoanInputs.loanInterestRate;
+delete preLoanInputs.loanToValueLimit;
+assert.deepEqual(
+  decodePlan(encodedPayload({ calculator: "fire", inputs: preLoanInputs })),
+  planInputs,
+);
 const legacyInputs = { ...planInputs };
 delete legacyInputs.lifeAnnuityPayoutRate;
 assert.equal(

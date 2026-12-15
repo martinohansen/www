@@ -1310,6 +1310,15 @@
   stroke: var(--color-free-funds-line);
 }
 
+.chart-line-loan {
+  fill: none;
+  stroke: var(--danger);
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
 .chart-axis-label {
   fill: var(--chart-axis);
   font-family: var(--sans);
@@ -1349,6 +1358,14 @@
   background: var(--color-free-funds-line);
 }
 
+.legend-loan {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--danger) 0 6px,
+    transparent 6px 10px
+  );
+}
+
 .chart-year-tick {
   stroke: var(--chart-tick);
   stroke-width: 0.8;
@@ -1381,7 +1398,8 @@
 }
 
 .chart-hover-point-pension,
-.chart-hover-point-free-funds {
+.chart-hover-point-free-funds,
+.chart-hover-point-loan {
   fill: var(--surface);
   stroke-width: 2.5;
 }
@@ -1392,6 +1410,10 @@
 
 .chart-hover-point-free-funds {
   stroke: var(--color-free-funds-line);
+}
+
+.chart-hover-point-loan {
+  stroke: var(--danger);
 }
 
 .chart-tooltip {

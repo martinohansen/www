@@ -35,6 +35,8 @@
     "defensiveReturnRate",
     "returnDeclineYears",
     "returnRecoveryYears",
+    "loanInterestRate",
+    "loanToValueLimit",
   ]);
   const STRING_FIELDS = Object.freeze(["returnStrategy"]);
   const BOOLEAN_FIELDS = Object.freeze([
@@ -143,6 +145,9 @@
     ) {
       inputs = { ...inputs, lifeAnnuityPayoutRate: 0.0322 };
     }
+    if (isPlainObject(inputs) && !Object.hasOwn(inputs, "loanInterestRate")) {
+      inputs = { ...inputs, loanInterestRate: 0.043, loanToValueLimit: 0.8 };
+    }
     if (!hasExactKeys(inputs, INPUT_FIELDS)) {
       throw new Error("Koden indeholder ikke alle FIRE-input.");
     }
@@ -154,7 +159,7 @@
     const invalidBoolean = BOOLEAN_FIELDS.some(
       (field) => typeof inputs[field] !== "boolean",
     );
-    const invalidStrategy = !["none", "declining", "riskTent"].includes(
+    const invalidStrategy = !["none", "declining", "riskTent", "securitiesLoan"].includes(
       inputs.returnStrategy,
     );
 

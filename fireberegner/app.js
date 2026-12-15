@@ -10,6 +10,10 @@
     "#pension-redirect-state",
   );
   const withdrawalTaxState = document.querySelector("#withdrawal-tax-state");
+  const loanInterestRateField = document.querySelector(
+    "#loan-interest-rate-field",
+  );
+  const loanToValueField = document.querySelector("#loan-to-value-field");
   const freeFundsCostBasisField = document.querySelector(
     "#free-funds-cost-basis-field",
   );
@@ -310,6 +314,8 @@
       returnStrategy: form.elements.returnStrategy.value,
       returnDeclineYears: readNumber("returnDeclineYears"),
       returnRecoveryYears: readNumber("returnRecoveryYears"),
+      loanInterestRate: readNumber("loanInterestRate", 100),
+      loanToValueLimit: readNumber("loanToValueLimit", 100),
       withdrawalAfterTax: form.elements.withdrawalAfterTax.checked,
       contributionsFollowInflation:
         form.elements.contributionsFollowInflation.checked,
@@ -334,6 +340,8 @@
     "inflationRate",
     "lifeAnnuityPayoutRate",
     "defensiveReturnRate",
+    "loanInterestRate",
+    "loanToValueLimit",
   ]);
 
   function setPlanCodeStatus(message) {
@@ -684,19 +692,20 @@
       : "Følger ikke inflationen";
   }
 
+  function setFieldEnabled(field, input, enabled) {
+    field.classList.toggle("field-disabled", !enabled);
+    field.setAttribute("aria-disabled", String(!enabled));
+    input.disabled = !enabled;
+    field.querySelectorAll(".amount-step-button").forEach((button) => {
+      button.disabled = !enabled;
+    });
+  }
+
   function renderReturnStrategyState() {
     const strategy = form.elements.returnStrategy.value;
-    const usesVariableReturn = strategy !== "none";
+    const usesLoan = strategy === "securitiesLoan";
+    const usesVariableReturn = strategy !== "none" && !usesLoan;
     const usesRecovery = strategy === "riskTent";
-
-    function setFieldEnabled(field, input, enabled) {
-      field.classList.toggle("field-disabled", !enabled);
-      field.setAttribute("aria-disabled", String(!enabled));
-      input.disabled = !enabled;
-      field.querySelectorAll(".amount-step-button").forEach((button) => {
-        button.disabled = !enabled;
-      });
-    }
 
     setFieldEnabled(
       defensiveReturnField,
@@ -713,6 +722,16 @@
       form.elements.returnRecoveryYears,
       usesRecovery,
     );
+    setFieldEnabled(
+      loanInterestRateField,
+      form.elements.loanInterestRate,
+      usesLoan,
+    );
+    setFieldEnabled(
+      loanToValueField,
+      form.elements.loanToValueLimit,
+      usesLoan,
+    );
     form.elements.defensiveReturnRate.max = form.elements.returnRate.value;
   }
 
@@ -726,7 +745,7 @@
   function renderProjectionTableState() {
     setText(
       "projection-note",
-      "Datoerne er årlige beregningstidspunkter fra dagens dato. Afkast viser det formuevægtede gennemsnit af det forventede afkast på tværs af alle viste depoter før skat og inflation frem mod næste dato. Livrentedepot viser også efter pensionsstart den beregnede værdi bag de fremtidige udbetalinger. Samlet depotværdi inkluderer livrenten; den frie slutreserve gør ikke. Brutto-udbetaling viser hævninger og livrente før skat. Netto-udbetaling viser beløbet efter beregnet skat. Lagerskat viser skatten af årets positive afkast på den lagerbeskattede andel af frie midler og er trukket fra formuen frem mod næste dato. Effektiv skat viser skatten på årets samlede udbetaling som procent af udbetalingen før skat. Lagerskat indgår ikke i denne procentsats.",
+      "Datoerne er årlige beregningstidspunkter fra dagens dato. Afkast viser det formuevægtede gennemsnit af det forventede afkast på tværs af alle viste depoter før skat og inflation frem mod næste dato. Livrentedepot viser også efter pensionsstart den beregnede værdi bag de fremtidige udbetalinger. Samlet depotværdi inkluderer livrenten; den frie slutreserve gør ikke. Brutto-udbetaling viser hævninger og livrente før skat. Netto-udbetaling viser beløbet efter beregnet skat. Lagerskat viser skatten af årets positive afkast på den lagerbeskattede andel af frie midler og er trukket fra formuen frem mod næste dato. Effektiv skat viser skatten på årets samlede udbetaling som procent af udbetalingen før skat. Lagerskat indgår ikke i denne procentsats. Med lån i frie midler viser Netto-udb. det beløb, du kan bruge, inklusive lån og fratrukket afdrag. Optag/afdrag viser årets nye lån som positivt beløb og afdrag inklusive modregnet rentefradrag som negativt beløb. Belåningsgrad viser lånet som andel af de frie midler efter årets hævninger.",
     );
   }
 
@@ -1047,7 +1066,7 @@
 
     try {
       for (let index = 0; index < workerCount; index += 1) {
-        workers.push(new Worker("./optimization-worker.js?v=20260905-3"));
+        workers.push(new Worker("./optimization-worker.js?v=20261215-3"));
       }
 
       const calculationTime = Date.now();
@@ -1228,7 +1247,16 @@
     applyOptimizationButton.disabled = true;
   }
 
-  function rowMarkup(row, freeFundsInventoryShare) {
+  function loanCellsMarkup(row) {
+    const loanChange =
+      row.loanDraw - row.loanRepayment - row.loanInterestCreditUsed;
+    return `
+        <td>${row.loanBalance > 0.01 ? currency.format(row.loanBalance) : "—"}</td>
+        <td>${Math.abs(loanChange) > 0.01 ? currency.format(loanChange) : "—"}</td>
+        <td>${row.loanToValue === null ? "—" : percent.format(row.loanToValue)}</td>`;
+  }
+
+  function rowMarkup(row, freeFundsInventoryShare, showsLoan) {
     const inventoryTax =
       freeFundsInventoryShare > 0 && row.phase !== "Slut"
         ? currency.format(row.annualFreeFundsTax)
@@ -1236,6 +1264,7 @@
     const effectiveTax = row.withdrawal
       ? percent.format(row.effectiveWithdrawalTaxRate)
       : "—";
+    const spending = row.netWithdrawal + row.loanDraw - row.loanRepayment;
     const returnRate = Number.isFinite(row.averageReturnRate)
       ? percent.format(row.averageReturnRate)
       : "—";
@@ -1255,7 +1284,7 @@
         <td>${currency.format(row.totalDepotValue)}</td>
         <td>${row.contribution ? currency.format(row.contribution) : "—"}</td>
         <td>${row.withdrawal ? currency.format(row.withdrawal) : "—"}</td>
-        <td>${row.withdrawal ? currency.format(row.netWithdrawal) : "—"}</td>
+        <td>${spending ? currency.format(spending) : "—"}</td>${showsLoan ? loanCellsMarkup(row) : ""}
         <td>${inventoryTax}</td>
         <td>${effectiveTax}</td>
         <td>${row.withdrawalSource}</td>
@@ -1379,8 +1408,11 @@
     const pensionValue = (row) =>
       row.ratePension + row.lifeAnnuity + row.ageSavings;
     const freeFundsValue = (row) => row.freeFunds + row.ask;
+    const showsLoan = calculation.securitiesLoanEnabled;
     const rawMax = Math.max(
-      ...rows.map((row) => Math.max(pensionValue(row), freeFundsValue(row))),
+      ...rows.map((row) =>
+        Math.max(pensionValue(row), freeFundsValue(row), row.loanBalance),
+      ),
       1,
     );
     const magnitude = 10 ** Math.floor(Math.log10(rawMax));
@@ -1398,6 +1430,13 @@
       x: xForAge(row.age).toFixed(2),
       y: yForValue(freeFundsValue(row)).toFixed(2),
     }));
+    const loanPoints = rows.map((row) => ({
+      age: row.age,
+      x: xForAge(row.age).toFixed(2),
+      y: yForValue(row.loanBalance).toFixed(2),
+    }));
+    const tooltipHeight = showsLoan ? 100 : 84;
+    const totalRowY = showsLoan ? 77 : 61;
     const yTicks = Array.from({ length: 5 }, (_, index) => (yMax / 4) * index);
     const axisRows = rows.filter(
       (row, index) => index === 0 || row.age !== rows[index - 1].age,
@@ -1467,7 +1506,7 @@
       .join("");
     chart.innerHTML = `
       <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Pension og frie midler fra ${ages.format(minAge)} til ${ages.format(maxAge)} år" aria-describedby="wealth-chart-description">
-        <desc id="wealth-chart-description">Grafen viser pension og frie midler for hvert år. Hold markøren over grafen for at se beløbene og den samlede formue.</desc>
+        <desc id="wealth-chart-description">Grafen viser pension og frie midler${showsLoan ? " og lånets hovedstol" : ""} for hvert år. Hold markøren over grafen for at se beløbene og den samlede formue.</desc>
         <defs>
           <clipPath id="chart-plot-clip">
             <rect x="${margin.left}" y="${margin.top}" width="${plotWidth}" height="${plotHeight}" rx="10" />
@@ -1482,6 +1521,7 @@
           ${boundaries}
           <path class="chart-line-pension" d="${pointPath(pensionPoints)}" />
           <path class="chart-line-free-funds" d="${pointPath(freeFundsPoints)}" />
+          ${showsLoan ? `<path class="chart-line-loan" d="${pointPath(loanPoints)}" />` : ""}
         </g>
         ${yAxisLabels}
         ${yearAxis}
@@ -1490,16 +1530,23 @@
           <line class="chart-hover-line" x1="0" x2="0" y1="${margin.top}" y2="${plotBottom}" />
           <circle class="chart-hover-point-pension" cx="0" cy="0" r="4" />
           <circle class="chart-hover-point-free-funds" cx="0" cy="0" r="4" />
+          ${showsLoan ? '<circle class="chart-hover-point-loan" cx="0" cy="0" r="4" />' : ""}
           <g class="chart-tooltip">
-            <rect class="chart-tooltip-box" width="184" height="84" rx="6" />
+            <rect class="chart-tooltip-box" width="184" height="${tooltipHeight}" rx="6" />
             <text id="chart-tooltip-title" class="chart-tooltip-title" x="10" y="17"></text>
             <text class="chart-tooltip-label" x="10" y="36">Pension</text>
             <text id="chart-tooltip-pension" class="chart-tooltip-value" x="174" y="36"></text>
             <text class="chart-tooltip-label" x="10" y="52">Frie midler</text>
             <text id="chart-tooltip-free-funds" class="chart-tooltip-value" x="174" y="52"></text>
-            <line class="chart-tooltip-total-rule" x1="10" x2="174" y1="61" y2="61" />
-            <text class="chart-tooltip-label" x="10" y="76">Samlet formue</text>
-            <text id="chart-tooltip-total" class="chart-tooltip-value" x="174" y="76"></text>
+            ${
+              showsLoan
+                ? `<text class="chart-tooltip-label" x="10" y="68">Lån</text>
+            <text id="chart-tooltip-loan" class="chart-tooltip-value" x="174" y="68"></text>`
+                : ""
+            }
+            <line class="chart-tooltip-total-rule" x1="10" x2="174" y1="${totalRowY}" y2="${totalRowY}" />
+            <text class="chart-tooltip-label" x="10" y="${totalRowY + 15}">${showsLoan ? "Formue minus lån" : "Samlet formue"}</text>
+            <text id="chart-tooltip-total" class="chart-tooltip-value" x="174" y="${totalRowY + 15}"></text>
           </g>
         </g>
       </svg>`;
@@ -1512,6 +1559,7 @@
     const hoverFreeFundsPoint = svg.querySelector(
       ".chart-hover-point-free-funds",
     );
+    const hoverLoanPoint = svg.querySelector(".chart-hover-point-loan");
     const tooltip = svg.querySelector(".chart-tooltip");
     let activeIndex = 0;
 
@@ -1536,6 +1584,14 @@
       hoverPensionPoint.setAttribute("cy", pensionY);
       hoverFreeFundsPoint.setAttribute("cx", x);
       hoverFreeFundsPoint.setAttribute("cy", freeFundsY);
+      if (showsLoan) {
+        hoverLoanPoint.setAttribute("cx", x);
+        hoverLoanPoint.setAttribute("cy", loanPoints[activeIndex].y);
+        svg.querySelector("#chart-tooltip-loan").textContent = currency.format(
+          row.loanBalance,
+        );
+      }
+      const netBalance = row.totalBalance - row.loanBalance;
       tooltip.setAttribute("transform", `translate(${tooltipX} ${tooltipY})`);
       svg.querySelector("#chart-tooltip-title").textContent =
         `${row.date.getFullYear()} · ${ages.format(row.age)} år`;
@@ -1544,12 +1600,14 @@
       );
       svg.querySelector("#chart-tooltip-free-funds").textContent =
         currency.format(freeFundsValue(row));
-      svg.querySelector("#chart-tooltip-total").textContent = currency.format(
-        row.totalBalance,
-      );
+      svg.querySelector("#chart-tooltip-total").textContent =
+        currency.format(netBalance);
+      const loanLabel = showsLoan
+        ? ` Lån ${currency.format(row.loanBalance)} Formue minus lån`
+        : " Samlet formue";
       hoverTarget.setAttribute(
         "aria-label",
-        `${row.date.getFullYear()}, ${ages.format(row.age)} år. Pension ${currency.format(pensionValue(row))} Frie midler ${currency.format(freeFundsValue(row))} Samlet formue ${currency.format(row.totalBalance)}`,
+        `${row.date.getFullYear()}, ${ages.format(row.age)} år. Pension ${currency.format(pensionValue(row))} Frie midler ${currency.format(freeFundsValue(row))}${loanLabel} ${currency.format(netBalance)}`,
       );
       hoverLayer.style.display = "block";
     }
@@ -1642,7 +1700,9 @@
     setText(
       "result-fire-milestone-note",
       fire
-        ? `Frie midler finansierer de næste ${years.format(fire.bridgeYears)} år.`
+        ? calculation.loanShare > 0
+          ? `Frie midler og lån finansierer de næste ${years.format(fire.bridgeYears)} år.`
+          : `Frie midler finansierer de næste ${years.format(fire.bridgeYears)} år.`
         : "De valgte indbetalinger finansierer ikke hele FIRE-perioden.",
     );
     setText("result-retirement-age", `${inputs.retirementAge} år`);
@@ -1660,7 +1720,8 @@
 
     setText("current-age", `${calculation.currentAge} år`);
     const realReturn = (growthReturn, defensiveReturn) =>
-      calculation.returnStrategy === "none"
+      calculation.returnStrategy === "none" ||
+      calculation.returnStrategy === "securitiesLoan"
         ? percent.format(growthReturn)
         : `${percent.format(defensiveReturn)} – ${percent.format(growthReturn)}`;
     setText(
@@ -1782,8 +1843,31 @@
       ),
     );
 
+    const showsLoan = calculation.securitiesLoanEnabled;
+    document
+      .querySelectorAll("[data-loan-column], [data-loan-figure]")
+      .forEach((element) => {
+        element.hidden = !showsLoan;
+      });
+    setText("loan-share", percent.format(calculation.loanShare));
+    setText(
+      "max-loan-balance",
+      currency.format(calculation.maxLoanBalance),
+    );
+    setText(
+      "max-loan-to-value",
+      calculation.maxLoanToValue === null
+        ? "—"
+        : percent.format(calculation.maxLoanToValue),
+    );
+    setText(
+      "total-loan-interest",
+      currency.format(calculation.totalLoanInterest),
+    );
     tableBody.innerHTML = calculation.planRows
-      .map((row) => rowMarkup(row, inputs.freeFundsInventoryShare))
+      .map((row) =>
+        rowMarkup(row, inputs.freeFundsInventoryShare, showsLoan),
+      )
       .join("");
     markContributionLimit(
       "annualAgeSavingsContribution",

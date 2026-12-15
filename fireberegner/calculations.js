@@ -29,10 +29,22 @@
     none: "none",
     declining: "declining",
     riskTent: "riskTent",
+    securitiesLoan: "securitiesLoan",
   });
   const DEFAULT_DEFENSIVE_RETURN_RATE = 0.04;
   const DEFAULT_RETURN_DECLINE_YEARS = 10;
   const DEFAULT_RETURN_RECOVERY_YEARS = 15;
+  // Saxo's portfolio loan example from March 2026: DKK market rate 1.55 %
+  // plus the Classic markup of 2.75 %.
+  const DEFAULT_LOAN_INTEREST_RATE = 0.043;
+  // Saxo lends 75-80 % of the value of large, liquid holdings.
+  const DEFAULT_LOAN_TO_VALUE_LIMIT = 0.8;
+  // Interest is negative capital income. Without other taxable income in the
+  // FIRE years, the loss is carried forward and reduces later tax on pension
+  // payouts. The value is the municipal tax rate, which also applies above
+  // the 50,000 kr. limit for the extra 8 % reduction.
+  const LOAN_INTEREST_DEDUCTION_VALUE = 0.25;
+  const LOAN_SHARE_SEARCH_STEPS = 12;
   const CONTRIBUTION_SEARCH_STEP = 1000;
   const CONTRIBUTION_LIMITS = Object.freeze({
     ratePension: 68700,
@@ -180,6 +192,15 @@
     return inputs.returnStrategy ?? RETURN_STRATEGY.none;
   }
 
+  // A loan replaces the bond tent as protection for the FIRE years, so the
+  // portfolio keeps the expected return.
+  function usesFixedReturn(strategy) {
+    return (
+      strategy === RETURN_STRATEGY.none ||
+      strategy === RETURN_STRATEGY.securitiesLoan
+    );
+  }
+
   function defensiveReturnRate(inputs) {
     return inputs.defensiveReturnRate ?? DEFAULT_DEFENSIVE_RETURN_RATE;
   }
@@ -201,7 +222,7 @@
     declineYears = DEFAULT_RETURN_DECLINE_YEARS,
     recoveryYears = DEFAULT_RETURN_RECOVERY_YEARS,
   ) {
-    if (strategy === RETURN_STRATEGY.none) {
+    if (usesFixedReturn(strategy)) {
       return growthReturnRate;
     }
 
@@ -588,6 +609,14 @@
       taxableRatePensionWithdrawal: 0,
       withdrawalSource: "—",
       withdrawalShortfall: false,
+      loanBalance: 0,
+      loanDraw: 0,
+      loanRepayment: 0,
+      loanInterestCreditUsed: 0,
+      loanInterest: 0,
+      loanToValue: null,
+      marginCallSale: 0,
+      marginCallTax: 0,
       ...values,
     };
 
@@ -740,10 +769,10 @@
 
     const selectedReturnStrategy = returnStrategy(inputs);
     if (!Object.values(RETURN_STRATEGY).includes(selectedReturnStrategy)) {
-      throw new Error("Vælg en gyldig afkaststrategi.");
+      throw new Error("Vælg en gyldig nedsparingsstrategi.");
     }
 
-    if (selectedReturnStrategy !== RETURN_STRATEGY.none) {
+    if (!usesFixedReturn(selectedReturnStrategy)) {
       const selectedDefensiveReturnRate = defensiveReturnRate(inputs);
       if (
         !Number.isFinite(selectedDefensiveReturnRate) ||
@@ -785,6 +814,33 @@
     if (!Number.isFinite(payoutRate) || payoutRate <= -1) {
       throw new Error("Livrentens udbetalingsrente skal være større end -100 %.");
     }
+
+    if (selectedReturnStrategy === RETURN_STRATEGY.securitiesLoan) {
+      const interestRate =
+        inputs.loanInterestRate ?? DEFAULT_LOAN_INTEREST_RATE;
+      if (!Number.isFinite(interestRate) || interestRate < 0) {
+        throw new Error("Lånerenten skal være 0 % eller højere.");
+      }
+      const loanToValueLimit =
+        inputs.loanToValueLimit ?? DEFAULT_LOAN_TO_VALUE_LIMIT;
+      if (!Number.isFinite(loanToValueLimit) || loanToValueLimit <= 0) {
+        throw new Error("Den maksimale belåningsgrad skal være højere end 0 %.");
+      }
+    }
+  }
+
+  function loanRepayment(balance, realRate, periods) {
+    if (balance <= 0 || periods <= 0) {
+      return 0;
+    }
+    if (Math.abs(realRate) <= CALCULATION_TOLERANCE) {
+      return balance / periods;
+    }
+
+    const payment = (balance * realRate) /
+      (1 - Math.pow(1 + realRate, -periods));
+    assertFinite(payment);
+    return payment;
   }
 
   function calculateFireForAnchor(
@@ -810,6 +866,14 @@
     const effectiveFreeReturnAnchorYear =
       freeReturnAnchorYear ?? yearsToRetirement;
     const pensionWithdrawalTax = inputs.pensionWithdrawalTax ?? 0;
+    const loanEnabled =
+      selectedReturnStrategy === RETURN_STRATEGY.securitiesLoan;
+    const loanInterestRate =
+      inputs.loanInterestRate ?? DEFAULT_LOAN_INTEREST_RATE;
+    const loanToValueLimit =
+      inputs.loanToValueLimit ?? DEFAULT_LOAN_TO_VALUE_LIMIT;
+    const realLoanInterestRate =
+      (1 + loanInterestRate) / (1 + inputs.inflationRate) - 1;
     const ratePensionContributionTaxRelief =
       inputs.ratePensionContributionTaxRelief ?? 0;
     const selectedAgeSavingsContributionLimit =
@@ -1118,7 +1182,7 @@
       }
 
       const factor =
-        selectedReturnStrategy === RETURN_STRATEGY.none
+        usesFixedReturn(selectedReturnStrategy)
           ? Math.pow(1 + realPensionReturn, periods)
           : compoundGrowth(
               realReturnSeriesFor(RATE_PENSION, startYear, periods),
@@ -1376,6 +1440,57 @@
       return target;
     }
 
+    // A margin call forces a sale of pledged free funds until the loan is
+    // within the bank's lending value again. ASK cannot be pledged.
+    function marginCallSale(balances, costBasis, loan) {
+      const collateral =
+        balances[FREE_FUNDS_REALIZATION] + balances[FREE_FUNDS_INVENTORY];
+      if (loan <= loanToValueLimit * collateral + MONEY_TOLERANCE) {
+        return null;
+      }
+
+      const realizationShare =
+        collateral > 0 ? balances[FREE_FUNDS_REALIZATION] / collateral : 0;
+      const saleFor = (gross) => {
+        const realization = gross * realizationShare;
+        const sale = calculateFreeFundsSale(
+          balances[FREE_FUNDS_REALIZATION],
+          costBasis,
+          realization,
+        );
+        return {
+          gross,
+          realization,
+          inventory: gross - realization,
+          sale,
+          net: gross - sale.tax,
+        };
+      };
+      const restoresLimit = (candidate) =>
+        loan - candidate.net <=
+          loanToValueLimit * (collateral - candidate.gross) + MONEY_TOLERANCE;
+      const fullSale = saleFor(collateral);
+      if (!restoresLimit(fullSale)) {
+        return { ...fullSale, solvent: false };
+      }
+
+      let insufficient = 0;
+      let sufficient = collateral;
+      for (let iteration = 0; iteration < 60; iteration += 1) {
+        if (sufficient - insufficient <= MONEY_TOLERANCE) {
+          break;
+        }
+        const candidate = (insufficient + sufficient) / 2;
+        if (restoresLimit(saleFor(candidate))) {
+          sufficient = candidate;
+        } else {
+          insufficient = candidate;
+        }
+      }
+
+      return { ...saleFor(sufficient), solvent: true };
+    }
+
     function simulateDrawdown(
       startYear,
       startBalances,
@@ -1383,6 +1498,8 @@
       startRatePensionNonDeductibleBasis,
       {
         desiredWithdrawal = inputs.desiredAnnualWithdrawal,
+        bridgeWithdrawal = desiredWithdrawal,
+        loanShare = 1,
         endYear = finalYear,
         shouldRecord = false,
         startingContribution = 0,
@@ -1399,9 +1516,20 @@
       let lifeAnnuityConverted = false;
       let lifeAnnuityBalanceAtRetirement = 0;
       let lifeAnnuityAnnualIncome = 0;
+      let loanBalance = 0;
+      // The tax value of deducted interest, carried forward until there is
+      // pension tax to reduce.
+      let loanInterestCredit = 0;
+      let maxLoanBalance = 0;
+      let maxLoanToValue = null;
+      let totalLoanInterest = 0;
+      let totalMarginCallTax = 0;
 
       for (let year = startYear; year < endYear; year += 1) {
         const beforeRetirement = year < yearsToRetirement;
+        const yearWithdrawal = beforeRetirement
+          ? bridgeWithdrawal
+          : desiredWithdrawal;
         if (!beforeRetirement && !lifeAnnuityConverted) {
           lifeAnnuityConverted = true;
           lifeAnnuityBalanceAtRetirement = balances[LIFE_ANNUITY];
@@ -1430,16 +1558,36 @@
           lifeAnnuityWithdrawal * pensionWithdrawalTax;
         const remainingDesiredWithdrawal = Math.max(
           0,
-          desiredWithdrawal -
+          yearWithdrawal -
             (inputs.withdrawalAfterTax
               ? lifeAnnuityWithdrawal - lifeAnnuityWithdrawalTax
               : lifeAnnuityWithdrawal),
         );
+        // The loan funds a fixed share of each FIRE-year withdrawal. Pension
+        // payouts repay it as an annuity, so the loan is repaid with the
+        // last payout.
+        const loanDraw = loanEnabled && beforeRetirement
+          ? Math.min(
+              remainingDesiredWithdrawal * loanShare,
+              Math.max(
+                0,
+                loanToValueLimit *
+                  (balances[FREE_FUNDS_REALIZATION] +
+                    balances[FREE_FUNDS_INVENTORY]) -
+                  loanBalance,
+              ),
+            )
+          : 0;
+        const plannedLoanRepayment = loanEnabled && !beforeRetirement
+          ? loanRepayment(loanBalance, realLoanInterestRate, finalYear - year)
+          : 0;
+        const accountWithdrawalTarget =
+          remainingDesiredWithdrawal - loanDraw + plannedLoanRepayment;
         const allocateCurrentWithdrawal = (withdrawalCapacities) => inputs.withdrawalAfterTax
           ? allocateForNetWithdrawal(
               balances,
               withdrawalCapacities,
-              remainingDesiredWithdrawal,
+              accountWithdrawalTarget,
               beforeRetirement,
               freeFundsCostBasis,
               pensionWithdrawalTax,
@@ -1447,7 +1595,7 @@
             )
           : allocateForPhase(
               withdrawalCapacities,
-              remainingDesiredWithdrawal,
+              accountWithdrawalTarget,
               beforeRetirement,
             );
         let allocation = allocateCurrentWithdrawal(capacities);
@@ -1462,7 +1610,7 @@
                 allocation.amounts[FREE_FUNDS_REALIZATION],
               ).tax
             : allocation.total;
-          if (delivered + MONEY_TOLERANCE < remainingDesiredWithdrawal) {
+          if (delivered + MONEY_TOLERANCE < accountWithdrawalTarget) {
             // A rising annuity can require larger flexible withdrawals now
             // and smaller ones later. The level-payment capacity is not a
             // withdrawal limit for age savings, ASK or free funds. Keep the
@@ -1506,8 +1654,60 @@
         const deliveredWithdrawal = inputs.withdrawalAfterTax
           ? netWithdrawal
           : totalWithdrawal;
+        const loanRepaymentPaid = Math.min(
+          plannedLoanRepayment,
+          Math.max(0, deliveredWithdrawal + loanDraw - yearWithdrawal),
+        );
+        const loanInterestCreditUsed = Math.min(
+          loanInterestCredit,
+          pensionWithdrawalTaxAmount,
+          Math.max(0, loanBalance + loanDraw - loanRepaymentPaid),
+        );
+        const balancesAfterWithdrawals = balances.map((balance, index) =>
+          Math.max(0, balance - allocation.amounts[index]),
+        );
+        let costBasisAfterWithdrawals = freeFundsSale.remainingCostBasis;
+        let loanAfterPayments = Math.max(
+          0,
+          loanBalance + loanDraw - loanRepaymentPaid - loanInterestCreditUsed,
+        );
+        const marginCall = loanEnabled
+          ? marginCallSale(
+              balancesAfterWithdrawals,
+              costBasisAfterWithdrawals,
+              loanAfterPayments,
+            )
+          : null;
+        if (marginCall) {
+          balancesAfterWithdrawals[FREE_FUNDS_REALIZATION] = Math.max(
+            0,
+            balancesAfterWithdrawals[FREE_FUNDS_REALIZATION] -
+              marginCall.realization,
+          );
+          balancesAfterWithdrawals[FREE_FUNDS_INVENTORY] = Math.max(
+            0,
+            balancesAfterWithdrawals[FREE_FUNDS_INVENTORY] -
+              marginCall.inventory,
+          );
+          costBasisAfterWithdrawals = marginCall.sale.remainingCostBasis;
+          loanAfterPayments = Math.max(0, loanAfterPayments - marginCall.net);
+          totalMarginCallTax += marginCall.sale.tax;
+        }
+        const collateralAfterWithdrawals =
+          balancesAfterWithdrawals[FREE_FUNDS_REALIZATION] +
+          balancesAfterWithdrawals[FREE_FUNDS_INVENTORY];
+        const hasLoan = loanAfterPayments > MONEY_TOLERANCE;
+        const loanToValue = hasLoan && collateralAfterWithdrawals > 0
+          ? loanAfterPayments / collateralAfterWithdrawals
+          : null;
+        const loanInterest =
+          (loanAfterPayments * loanInterestRate) / (1 + inputs.inflationRate);
         const shortfall =
-          deliveredWithdrawal + MONEY_TOLERANCE < desiredWithdrawal;
+          deliveredWithdrawal + loanDraw - loanRepaymentPaid +
+              MONEY_TOLERANCE <
+            yearWithdrawal ||
+          loanRepaymentPaid + MONEY_TOLERANCE < plannedLoanRepayment ||
+          marginCall?.solvent === false;
 
         if (shortfall && !firstShortfallDate) {
           firstShortfallDate = new Date(date);
@@ -1524,7 +1724,11 @@
             allocation.amounts[FREE_FUNDS_INVENTORY] +
             allocation.amounts[ASK];
           const withdrawalSource =
-            totalWithdrawal <= MONEY_TOLERANCE
+            loanDraw > MONEY_TOLERANCE
+              ? totalWithdrawal > MONEY_TOLERANCE
+                ? "Lån og frie midler"
+                : "Lån"
+              : totalWithdrawal <= MONEY_TOLERANCE
               ? "—"
               : beforeRetirement
                 ? "Frie midler"
@@ -1564,23 +1768,41 @@
                 effectiveWithdrawalTaxRate,
                 withdrawalSource,
                 withdrawalShortfall: shortfall,
+                loanBalance: loanAfterPayments,
+                loanDraw,
+                loanRepayment: loanRepaymentPaid,
+                loanInterestCreditUsed,
+                loanInterest,
+                loanToValue,
+                marginCallSale: marginCall?.gross ?? 0,
+                marginCallTax: marginCall?.sale.tax ?? 0,
               },
             ),
           );
         }
 
-        freeFundsCostBasis = freeFundsSale.remainingCostBasis;
-        balances = balances.map((balance, index) =>
-          Math.max(0, balance - allocation.amounts[index]),
-        );
+        freeFundsCostBasis = costBasisAfterWithdrawals;
+        balances = balancesAfterWithdrawals;
         const growth = growBalancesWithTax(
           balances,
           year,
-          Math.max(0, freeFundsSale.realizedGain),
+          Math.max(0, freeFundsSale.realizedGain) +
+            Math.max(0, marginCall?.sale.realizedGain ?? 0),
         );
         if (shouldRecord) {
           rows[rows.length - 1].annualFreeFundsTax = growth.freeFundsTax;
         }
+        maxLoanBalance = Math.max(maxLoanBalance, loanAfterPayments);
+        if (loanToValue !== null) {
+          maxLoanToValue = Math.max(maxLoanToValue ?? 0, loanToValue);
+        }
+        totalLoanInterest += loanInterest;
+        loanInterestCredit =
+          (loanInterestCredit - loanInterestCreditUsed) /
+            (1 + inputs.inflationRate) +
+          loanInterest * LOAN_INTEREST_DEDUCTION_VALUE;
+        loanBalance = loanAfterPayments * (1 + realLoanInterestRate);
+        assertFinite(loanBalance, loanInterestCredit);
         balances = growth.balances;
         annualFreeFundsTax += growth.freeFundsTax;
         annualFreeFundsTaxableGain += growth.freeFundsTaxableGain;
@@ -1607,6 +1829,7 @@
               lifeAnnuityDepotValue: lifeAnnuityConverted
                 ? lifeAnnuityDepotValue(lifeAnnuityAnnualIncome, endYear)
                 : balances[LIFE_ANNUITY],
+              loanBalance,
             },
           ),
         );
@@ -1623,7 +1846,61 @@
         lifeAnnuityBalanceAtRetirement,
         isFullyFunded,
         firstShortfallDate,
+        finalLoanBalance: loanBalance,
+        maxLoanBalance,
+        maxLoanToValue,
+        totalLoanInterest,
+        totalMarginCallTax,
       };
+    }
+
+    // Borrowing more than needed only adds risk in a deterministic model.
+    // Use the smallest loan share that keeps the plan funded, or the
+    // largest share when no share does.
+    function drawdownWithLeastLoan(
+      startYear,
+      startBalances,
+      startFreeFundsCostBasis,
+      startRatePensionNonDeductibleBasis,
+      options = {},
+    ) {
+      const simulate = (loanShare, shouldRecord = false) => ({
+        ...simulateDrawdown(
+          startYear,
+          startBalances,
+          startFreeFundsCostBasis,
+          startRatePensionNonDeductibleBasis,
+          { ...options, loanShare, shouldRecord },
+        ),
+        loanShare,
+      });
+      const shouldRecord = options.shouldRecord === true;
+
+      const withoutLoan = simulate(0, shouldRecord);
+      if (!loanEnabled || withoutLoan.isFullyFunded) {
+        return withoutLoan;
+      }
+      const fullLoan = simulate(1, shouldRecord);
+      if (!fullLoan.isFullyFunded) {
+        return fullLoan;
+      }
+
+      // The search keeps the funded bound, so the returned share always funds
+      // the plan. Its precision is 1 / 2^LOAN_SHARE_SEARCH_STEPS.
+      let unfunded = 0;
+      let funded = fullLoan;
+      for (let step = 0; step < LOAN_SHARE_SEARCH_STEPS; step += 1) {
+        const candidate = simulate((unfunded + funded.loanShare) / 2);
+        if (candidate.isFullyFunded) {
+          funded = candidate;
+        } else {
+          unfunded = candidate.loanShare;
+        }
+      }
+
+      return shouldRecord && funded !== fullLoan
+        ? simulate(funded.loanShare, true)
+        : funded;
     }
 
     function sustainableBridgeWithdrawal(
@@ -1643,6 +1920,42 @@
         Number.MAX_VALUE,
         true,
       ).total;
+
+      if (loanEnabled) {
+        // Pension payouts repay the loan, so the FIRE withdrawal is only
+        // sustainable if the whole plan stays funded.
+        const planIsFunded = (bridgeWithdrawal) =>
+          drawdownWithLeastLoan(
+            startYear,
+            startBalances,
+            startFreeFundsCostBasis,
+            startRatePensionNonDeductibleBasis,
+            { bridgeWithdrawal },
+          ).isFullyFunded;
+        let affordable = 0;
+        let unaffordable =
+          grossCapacity +
+          loanToValueLimit *
+            (startBalances[FREE_FUNDS_REALIZATION] +
+              startBalances[FREE_FUNDS_INVENTORY]) +
+          MONEY_TOLERANCE;
+        if (!planIsFunded(affordable)) {
+          return 0;
+        }
+        for (let iteration = 0; iteration < 40; iteration += 1) {
+          if (unaffordable - affordable <= 1) {
+            break;
+          }
+          const candidate = (affordable + unaffordable) / 2;
+          if (planIsFunded(candidate)) {
+            affordable = candidate;
+          } else {
+            unaffordable = candidate;
+          }
+        }
+        assertFinite(affordable);
+        return affordable;
+      }
 
       if (
         grossCapacity <= 0 ||
@@ -1739,12 +2052,11 @@
           ratePensionNonDeductibleBasis,
         );
       const drawdown = checkFireReadiness
-        ? simulateDrawdown(
+        ? drawdownWithLeastLoan(
             year,
             balances,
             freeFundsCostBasis,
             ratePensionNonDeductibleBasis,
-            { shouldRecord: false },
           )
         : null;
 
@@ -1802,12 +2114,11 @@
         }
 
         if (year === assumedFireYear) {
-          const fireReady = simulateDrawdown(
+          const fireReady = drawdownWithLeastLoan(
             year,
             balances,
             freeFundsCostBasis,
             ratePensionNonDeductibleBasis,
-            { shouldRecord: false },
           ).isFullyFunded;
           return {
             fireRow: fireReady
@@ -1972,7 +2283,7 @@
       );
     }
 
-    const drawdown = simulateDrawdown(
+    const drawdown = drawdownWithLeastLoan(
       drawdownStartYear,
       drawdownStartBalances,
       drawdownStartFreeFundsCostBasis,
@@ -2021,7 +2332,8 @@
       finalRow.freeFundsRealization -
       calculateShareIncomeTax(finalRealizationGain) +
       finalRow.freeFundsInventory +
-      finalRow.ask;
+      finalRow.ask -
+      finalRow.loanBalance;
     const totalFreeFundsWithdrawalTax = planRows.reduce(
       (total, row) => total + row.withdrawalTax,
       0,
@@ -2029,7 +2341,8 @@
     const totalFreeFundsTax =
       totalFreeFundsWithdrawalTax +
       accumulationFreeFundsTax +
-      drawdown.annualFreeFundsTax;
+      drawdown.annualFreeFundsTax +
+      drawdown.totalMarginCallTax;
     const totalPensionWithdrawalTax = planRows.reduce(
       (total, row) => total + row.pensionWithdrawalTax,
       0,
@@ -2171,6 +2484,13 @@
         freeFunds: inputs.currentAge + effectiveFreeReturnAnchorYear,
         pension: inputs.retirementAge,
       },
+      securitiesLoanEnabled: loanEnabled,
+      loanInterestRate,
+      loanToValueLimit,
+      loanShare: drawdown.loanShare,
+      maxLoanBalance: drawdown.maxLoanBalance,
+      maxLoanToValue: drawdown.maxLoanToValue,
+      totalLoanInterest: drawdown.totalLoanInterest,
       rows: milestoneRows,
       planRows,
       finalRow,
@@ -2185,7 +2505,7 @@
   ) {
     assertInputs(inputs);
 
-    if (returnStrategy(inputs) === RETURN_STRATEGY.none) {
+    if (usesFixedReturn(returnStrategy(inputs))) {
       return calculateFireForAnchor(inputs, calculationDate, {
         includeBridgeCapacity,
         calculationCache,
