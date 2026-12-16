@@ -852,6 +852,10 @@
       freeReturnAnchorYear = null,
       candidateOnly = false,
       calculationCache = null,
+      adjustReturn = null,
+      forcedFireYear = null,
+      fixedLoanShare = null,
+      fixedPensionStopYear = null,
     } = {},
   ) {
     const asOfDate = normalizeDate(calculationDate);
@@ -927,7 +931,7 @@
     const compoundGrowthCache = anchorCache.compoundGrowth;
 
     function pensionNominalReturn(year) {
-      return strategyReturnRate(
+      return adjustedReturn(year, strategyReturnRate(
         inputs.returnRate,
         selectedDefensiveReturnRate,
         selectedReturnStrategy,
@@ -935,11 +939,11 @@
         yearsToRetirement,
         selectedReturnDeclineYears,
         selectedReturnRecoveryYears,
-      );
+      ));
     }
 
     function freeNominalReturn(year) {
-      return strategyReturnRate(
+      return adjustedReturn(year, strategyReturnRate(
         inputs.returnRate,
         selectedDefensiveReturnRate,
         selectedReturnStrategy,
@@ -947,7 +951,13 @@
         effectiveFreeReturnAnchorYear,
         selectedReturnDeclineYears,
         selectedReturnRecoveryYears,
-      );
+      ));
+    }
+
+    // Scenario analysis uses adjustReturn to replace the planned return of a
+    // year, for example with a crash.
+    function adjustedReturn(year, plannedReturn) {
+      return adjustReturn ? adjustReturn(year, plannedReturn) : plannedReturn;
     }
 
     function realPensionReturnFor(nominalReturn) {
@@ -1182,7 +1192,7 @@
       }
 
       const factor =
-        usesFixedReturn(selectedReturnStrategy)
+        usesFixedReturn(selectedReturnStrategy) && !adjustReturn
           ? Math.pow(1 + realPensionReturn, periods)
           : compoundGrowth(
               realReturnSeriesFor(RATE_PENSION, startYear, periods),
@@ -1875,6 +1885,9 @@
         loanShare,
       });
       const shouldRecord = options.shouldRecord === true;
+      if (loanEnabled && fixedLoanShare !== null) {
+        return simulate(fixedLoanShare, shouldRecord);
+      }
 
       const withoutLoan = simulate(0, shouldRecord);
       if (!loanEnabled || withoutLoan.isFullyFunded) {
@@ -2038,6 +2051,15 @@
       return { bridgeYears, pensionTarget, coastFinanced };
     }
 
+    // Scenario analysis fixes the year from the expected plan, because the
+    // decision to stop paying into the pension is made before the returns
+    // are known.
+    function stopsPensionContributions(year, coastFinanced) {
+      return fixedPensionStopYear === null
+        ? coastFinanced
+        : year >= fixedPensionStopYear;
+    }
+
     function evaluateMilestone(
       year,
       balances,
@@ -2107,7 +2129,7 @@
           balances,
           ratePensionNonDeductibleBasis,
         );
-        if (!pensionCoastRow && coastFinanced) {
+        if (!pensionCoastRow && stopsPensionContributions(year, coastFinanced)) {
           pensionCoastRow = true;
           pensionStopRow = true;
           pensionContributionsActive = false;
@@ -2143,14 +2165,18 @@
         milestoneRows.push(milestone);
       }
 
-      if (milestone && !pensionCoastRow && milestone.coastFinanced) {
+      if (
+        milestone &&
+        !pensionCoastRow &&
+        stopsPensionContributions(year, milestone.coastFinanced)
+      ) {
         pensionCoastRow = milestone;
         pensionStopRow = pensionStopRow || milestone;
         pensionContributionsActive = false;
       }
 
-      if (milestone?.fireReady) {
-        if (includeBridgeCapacity) {
+      if (milestone?.fireReady || year === forcedFireYear) {
+        if (milestone.fireReady && includeBridgeCapacity) {
           milestone.possibleBridgeWithdrawal = sustainableBridgeWithdrawal(
             year,
             balances,
@@ -2501,14 +2527,41 @@
   function calculateFire(
     inputs,
     calculationDate = new Date(),
-    { includeBridgeCapacity = true, calculationCache = null } = {},
+    {
+      includeBridgeCapacity = true,
+      calculationCache = null,
+      adjustReturn = null,
+      fireYear: givenFireYear = null,
+      loanShare = null,
+      pensionStopYear = null,
+    } = {},
   ) {
     assertInputs(inputs);
+    const scenario = {
+      adjustReturn,
+      fixedLoanShare: loanShare,
+      fixedPensionStopYear: pensionStopYear,
+    };
+
+    // A given FIRE year starts the drawdown in that year even when the plan
+    // is not funded. Scenario analysis uses it to test a plan against
+    // returns that differ from the plan.
+    if (givenFireYear !== null) {
+      return calculateFireForAnchor(inputs, calculationDate, {
+        includeBridgeCapacity,
+        assumedFireYear: givenFireYear,
+        freeReturnAnchorYear: givenFireYear,
+        forcedFireYear: givenFireYear,
+        calculationCache,
+        ...scenario,
+      });
+    }
 
     if (usesFixedReturn(returnStrategy(inputs))) {
       return calculateFireForAnchor(inputs, calculationDate, {
         includeBridgeCapacity,
         calculationCache,
+        ...scenario,
       });
     }
 
@@ -2526,6 +2579,7 @@
         freeReturnAnchorYear: candidateYear,
         candidateOnly: true,
         calculationCache,
+        ...scenario,
       });
 
       if (candidate.fireRow?.age === inputs.currentAge + candidateYear) {
@@ -2543,6 +2597,7 @@
       assumedFireYear: freeReturnAnchorYear,
       freeReturnAnchorYear,
       calculationCache,
+      ...scenario,
     });
   }
 

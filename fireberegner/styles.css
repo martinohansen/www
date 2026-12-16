@@ -928,6 +928,88 @@
   margin: 0 0 var(--space-2);
 }
 
+.result-card h2.result-ages {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: var(--space-4);
+}
+
+.result-ages:has(#result-careful[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.result-age {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.result-age[hidden] {
+  display: none;
+}
+
+.result-age + .result-age {
+  border-left: 1px solid rgb(255 255 255 / 16%);
+  padding-left: var(--space-4);
+}
+
+.result-age-label,
+.result-age-note {
+  font-size: var(--text-data-sm-size);
+  letter-spacing: 0;
+  line-height: var(--text-data-sm-line);
+}
+
+.result-age-label {
+  color: rgb(255 255 255 / 68%);
+  font-weight: var(--weight-medium);
+}
+
+.result-age-note {
+  color: rgb(255 255 255 / 86%);
+  font-weight: var(--weight-regular);
+}
+
+.result-age-note:empty {
+  display: none;
+}
+
+.result-ages.is-updating .result-age-note,
+.result-ages.is-updating #result-careful-age {
+  opacity: 0.55;
+}
+
+.result-age-note,
+#result-careful-age {
+  transition: opacity 150ms ease;
+}
+
+.result-card > header .result-history-note {
+  color: rgb(255 255 255 / 68%);
+  font-size: var(--text-data-sm-size);
+  line-height: var(--text-data-sm-line);
+  margin: var(--space-3) 0 0;
+}
+
+.result-history-note[hidden] {
+  display: none;
+}
+
+.result-history-note i {
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  display: inline-flex;
+  font-size: var(--text-info-icon-size);
+  font-style: normal;
+  height: 13px;
+  justify-content: center;
+  vertical-align: 0.1em;
+  width: 13px;
+}
+
 .result-card > header strong {
   color: #f0bd39;
   display: block;

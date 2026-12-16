@@ -4,7 +4,6 @@
   const results = document.querySelector("#results");
   const tableBody = document.querySelector("#projection-body");
   const chart = document.querySelector("#wealth-chart");
-  const resultHeading = document.querySelector("#result-heading");
   const inflationState = document.querySelector("#inflation-state");
   const pensionRedirectState = document.querySelector(
     "#pension-redirect-state",
@@ -1051,7 +1050,7 @@
 
     try {
       for (let index = 0; index < workerCount; index += 1) {
-        workers.push(new Worker("./optimization-worker.js?v=20261215-3"));
+        workers.push(new Worker("./optimization-worker.js?v=20261216-1"));
       }
 
       const calculationTime = Date.now();
@@ -1640,13 +1639,101 @@
     });
   }
 
+  const HISTORY_WORKER_URL = "./scenario-worker.js?v=20261216-2";
+  const resultAges = document.querySelector("#result-heading");
+  const holdsPlaceholder = "Holder i … ud af 10 forløb";
+  let historyWorker = null;
+  let historyJobId = 0;
+  let historyTimer = null;
+
+  function holdsText(share) {
+    // Rounding down keeps "N ud af 10" true: the plan holds in at least
+    // that many of every ten paths.
+    return `Holder i ${Math.floor(share * 10 + 1e-9)} ud af 10 forløb`;
+  }
+
+  function showHistory(row, expectedAge) {
+    setText("result-fire-holds", holdsText(row.successRate));
+    const target = row.targetFireAges[0];
+    if (target.fireAge === null) {
+      setText("result-careful-age", "—");
+      setText(
+        "result-careful-holds",
+        "Holder ikke i 9 ud af 10 forløb før pension",
+      );
+      return;
+    }
+    // When the expected age already holds in 9 of 10 paths, the careful age
+    // is the expected age, so it never comes before it.
+    const careful =
+      row.successRate >= target.target
+        ? { age: expectedAge, share: row.successRate }
+        : { age: target.fireAge, share: target.successRate };
+    setText("result-careful-age", `${ages.format(careful.age)} år`);
+    setText("result-careful-holds", holdsText(careful.share));
+  }
+
+  // The historical test can take a second, so it runs in a worker once the
+  // form has been quiet for a moment. The expected age shows at once. The
+  // last history result stays, dimmed, until the new one arrives, so the
+  // card keeps its height while the test runs.
+  function renderHistory(inputs, fire) {
+    clearTimeout(historyTimer);
+    historyWorker?.terminate();
+    historyWorker = null;
+    document.querySelector("#result-careful").hidden = !fire;
+    document.querySelector("#result-history-note").hidden = !fire;
+    resultAges.classList.toggle("is-updating", Boolean(fire));
+    if (!fire) {
+      setText("result-fire-holds", "");
+      return;
+    }
+    if (!document.querySelector("#result-careful-age").textContent) {
+      setText("result-fire-holds", holdsPlaceholder);
+      setText("result-careful-age", "…");
+      setText("result-careful-holds", holdsPlaceholder);
+    }
+    historyTimer = setTimeout(() => {
+      const jobId = (historyJobId += 1);
+      const worker = new Worker(HISTORY_WORKER_URL);
+      historyWorker = worker;
+      worker.addEventListener("message", ({ data }) => {
+        if (data.jobId !== jobId || data.type === "progress") {
+          return;
+        }
+        worker.terminate();
+        historyWorker = null;
+        resultAges.classList.remove("is-updating");
+        if (data.type === "error") {
+          setText("result-careful-age", "—");
+          return;
+        }
+        showHistory(data.rows[0], fire.age);
+      });
+      worker.postMessage({
+        jobId,
+        test: "historical",
+        inputs,
+        options: {
+          data: "world",
+          from: 1900,
+          strategies: [inputs.returnStrategy],
+          targets: [0.9],
+        },
+        calculationTime: Date.now(),
+      });
+    }, 300);
+  }
+
   function render(calculation, inputs) {
     const stop = calculation.pensionStopRow;
     const fire = calculation.fireRow;
 
-    resultHeading.textContent = fire
-      ? `FIRE fra ${ages.format(fire.age)} år`
-      : "FIRE-ikke nået";
+    setText(
+      "result-fire-age",
+      fire ? `${ages.format(fire.age)} år` : "Ikke nået",
+    );
+    renderHistory(inputs, fire);
     setText(
       "result-withdrawal",
       inputs.withdrawalAfterTax
@@ -1936,6 +2023,8 @@
     update(event);
   });
   optimizeButton.addEventListener("click", runContributionOptimization);
+  // The debug panel reads the plan from the form without changing it.
+  window.FireApp = Object.freeze({ readInputs });
   applyOptimizationButton.addEventListener("click", applyOptimization);
   contributionLockButtons.forEach((button) => {
     button.addEventListener("click", () => toggleContributionLock(button));
