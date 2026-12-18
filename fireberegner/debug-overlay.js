@@ -36,13 +36,13 @@
   const MODELS = [
     {
       test: "historical",
-      label: "Nu: historie fra FIRE",
+      label: "Historie fra FIRE",
       note: "Planlagt afkast før FIRE. Fra FIRE de historiske afkast, så niveauet kommer fra historien.",
     },
     {
       test: "centeredHistorical",
       label: "Centreret historie",
-      note: "Dit planlagte afkast hvert år fra i dag plus det historiske års afvigelse fra gennemsnittet.",
+      note: "Bruges på resultatkortet. Dit planlagte afkast hvert år fra i dag plus det historiske års afvigelse fra gennemsnittet.",
     },
     {
       test: "centeredMonteCarlo",
@@ -55,12 +55,13 @@
   const style = document.createElement("style");
   style.textContent = `
     .debug-panel {
-      background: color-mix(in srgb, var(--surface, #fff) 80%, transparent);
+      background: color-mix(in srgb, var(--surface, #fff) var(--debug-cover, 80%), transparent);
       border: 1px solid var(--line, #ddd); border-radius: 12px;
-      bottom: 16px; box-shadow: 0 8px 28px rgb(0 0 0 / 18%); box-sizing: border-box;
+      box-shadow: 0 8px 28px rgb(0 0 0 / 18%); box-sizing: border-box;
       color: var(--ink, #142321); font: 13px/1.4 system-ui, sans-serif;
-      max-height: calc(100vh - 32px); overflow-y: auto; position: fixed;
-      right: 16px; width: min(560px, calc(100vw - 32px)); z-index: 1000;
+      max-height: calc(100vh - 32px); max-width: calc(100vw - 32px);
+      min-width: 320px; overflow: auto; position: fixed; resize: both;
+      right: 16px; top: 16px; width: min(640px, calc(100vw - 32px)); z-index: 1000;
     }
     .debug-head {
       align-items: center; cursor: move; display: flex; gap: 8px;
@@ -68,6 +69,8 @@
     }
     .debug-head strong { font-size: 13px; }
     .debug-head span { color: var(--muted, #666); flex: 1; font-size: 12px; }
+    .debug-head label { align-items: center; color: var(--muted, #666); display: inline-flex; font-size: 12px; gap: 4px; }
+    .debug-head input[type="range"] { width: 80px; }
     .debug-head button {
       background: transparent; border: 1px solid var(--line, #ccc); border-radius: 6px;
       color: inherit; cursor: pointer; font: 600 12px/1 system-ui, sans-serif;
@@ -119,13 +122,16 @@
     <div class="debug-head">
       <strong>Modeller</strong>
       <span id="debug-summary-status" aria-live="polite"></span>
+      <label title="Gennemsigtighed">Gennemsigtig
+        <input id="debug-see-through" type="range" min="0" max="90" step="5" value="20" />
+      </label>
       <button type="button" id="debug-collapse" aria-expanded="true">Skjul</button>
     </div>
     <div class="debug-body" id="debug-body-wrap">
     <p id="debug-summary-note"></p>
     <div class="debug-table-wrap"><table class="debug-models"><thead><tr id="debug-summary-head"></tr></thead><tbody id="debug-summary-body"></tbody></table></div>
     <ul class="debug-model-notes" id="debug-model-notes"></ul>
-    <details class="debug-details" id="debug-numbers" open>
+    <details class="debug-details" id="debug-numbers">
     <summary>Tal og afkast</summary>
     <p id="debug-stats-status" aria-live="polite"></p>
     <div class="debug-table-wrap"><table><thead><tr>
@@ -205,6 +211,12 @@
     </div>
   `;
   document.body.append(panel);
+  // The browser's resize handle sits in the lower right corner. The panel is
+  // placed from its left edge, so that corner follows the pointer.
+  Object.assign(panel.style, {
+    left: `${panel.getBoundingClientRect().left}px`,
+    right: "auto",
+  });
 
   const $ = (selector) => panel.querySelector(selector);
   const status = $("#debug-status");
@@ -462,7 +474,7 @@
     return node;
   }
 
-  // The summary compares the models for the strategy in the form. Each model
+  // The summary compares the models for every chosen strategy. Each model
   // runs in its own worker, so a fast model shows before a slow one.
   function runSummary() {
     const currentOptions = options();
@@ -472,32 +484,57 @@
     }
     $("#debug-summary-status").textContent = "";
     const data = $("#debug-data");
-    const strategyLabel = STRATEGIES.find(([key]) => key === inputs.returnStrategy)?.[1];
     $("#debug-summary-note").textContent =
-      `${strategyLabel}, ${data.options[data.selectedIndex].text}. ` +
+      `${data.options[data.selectedIndex].text}. Fed: strategien i formularen. ` +
       "Holder: andelen af forløb, hvor planen holder ved den forventede alder. " +
       "Procentkolonnerne: den tidligste alder, hvor planen holder i den andel af forløbene.";
+    const valueCount = 3 + currentOptions.targets.length;
     $("#debug-summary-head").replaceChildren(
-      ...["Model", "Forventet", "Holder", ...currentOptions.targets.map((target) => pct.format(target)), "Forløb", "Tid"]
+      ...["Strategi", "Model", "Forventet", "Holder", ...currentOptions.targets.map((target) => pct.format(target)), "Forløb"]
         .map((text) => element("th", text)),
     );
     $("#debug-model-notes").replaceChildren(
-      ...MODELS.map((model) => element("li", `${model.label}: ${model.note}`)),
-    );
-    $("#debug-summary-body").replaceChildren(
       ...MODELS.map((model) => {
-        const tr = document.createElement("tr");
-        tr.append(element("td", model.label));
-        const time = element("td", "");
-        tr.append(time);
-        startJob(
-          `summary-${model.test}`,
-          model.test,
-          { ...currentOptions, strategies: [inputs.returnStrategy] },
-          time,
-          ([row]) => {
-            time.textContent = time.textContent.replace("Beregnet på ", "");
-            time.before(
+        const item = element("li", `${model.label}: ${model.note} `);
+        const time = element("span", "");
+        item.append(time);
+        model.time = time;
+        return item;
+      }),
+    );
+    const chosen = STRATEGIES.filter(([key]) => currentOptions.strategies.includes(key));
+    const rows = new Map();
+    $("#debug-summary-body").replaceChildren(
+      ...chosen.flatMap(([strategy, label]) =>
+        MODELS.map((model, index) => {
+          const tr = document.createElement("tr");
+          tr.classList.toggle("debug-current", strategy === inputs.returnStrategy);
+          if (index === 0) {
+            const name = element("td", label);
+            name.rowSpan = MODELS.length;
+            tr.append(name);
+          }
+          tr.append(element("td", model.label));
+          const pending = element("td", "…");
+          pending.colSpan = valueCount;
+          tr.append(pending);
+          rows.set(`${model.test}:${strategy}`, tr);
+          return tr;
+        }),
+      ),
+    );
+    MODELS.forEach((model) => {
+      startJob(
+        `summary-${model.test}`,
+        model.test,
+        currentOptions,
+        model.time,
+        (results) => {
+          model.time.textContent = `(${model.time.textContent.replace("Beregnet på ", "")})`;
+          results.forEach((row) => {
+            const tr = rows.get(`${model.test}:${row.strategy}`);
+            tr.lastElementChild.remove();
+            tr.append(
               ...[
                 age(row.expectedFireAge),
                 pct.format(row.successRate),
@@ -505,11 +542,10 @@
                 String(row.paths),
               ].map((text) => element("td", text)),
             );
-          },
-        );
-        return tr;
-      }),
-    );
+          });
+        },
+      );
+    });
     startJob("stats", "stats", currentOptions, $("#debug-stats-status"), (stats, statInputs) => {
       lastStats = { stats, inputs: statInputs };
       $("#debug-stats-status").textContent = "";
@@ -672,31 +708,63 @@
   const collapse = $("#debug-collapse");
   collapse.addEventListener("click", () => {
     bodyWrap.hidden = !bodyWrap.hidden;
+    // A height set by resizing would keep a collapsed panel tall.
+    panel.style.height = "";
     collapse.setAttribute("aria-expanded", String(!bodyWrap.hidden));
     collapse.textContent = bodyWrap.hidden ? "Vis" : "Skjul";
   });
 
   // Dragging the header moves the panel off the part of the page under test.
+  // The panel moves with a transform once per frame and gets its new place
+  // when the drag ends, so the page is not laid out on every pointer move.
   const head = $(".debug-head");
   head.addEventListener("pointerdown", (event) => {
-    if (event.target.closest("button")) {
+    if (event.target.closest("button, input, label")) {
       return;
     }
     const box = panel.getBoundingClientRect();
-    const dx = event.clientX - box.left;
-    const dy = event.clientY - box.top;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let shiftX = 0;
+    let shiftY = 0;
+    let frame = 0;
     head.setPointerCapture(event.pointerId);
+    panel.style.willChange = "transform";
     const move = (moveEvent) => {
-      const left = Math.min(Math.max(0, moveEvent.clientX - dx), window.innerWidth - box.width);
-      const top = Math.min(Math.max(0, moveEvent.clientY - dy), window.innerHeight - 40);
-      Object.assign(panel.style, { left: `${left}px`, top: `${top}px`, right: "auto", bottom: "auto" });
+      shiftX = Math.min(Math.max(-box.left, moveEvent.clientX - startX), window.innerWidth - box.right);
+      shiftY = Math.min(Math.max(-box.top, moveEvent.clientY - startY), window.innerHeight - 40 - box.top);
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        panel.style.transform = `translate(${shiftX}px, ${shiftY}px)`;
+      });
     };
     const stop = () => {
+      cancelAnimationFrame(frame);
+      Object.assign(panel.style, {
+        left: `${box.left + shiftX}px`,
+        top: `${box.top + shiftY}px`,
+        transform: "",
+        willChange: "",
+      });
       head.removeEventListener("pointermove", move);
       head.removeEventListener("pointerup", stop);
+      head.removeEventListener("pointercancel", stop);
     };
     head.addEventListener("pointermove", move);
     head.addEventListener("pointerup", stop);
+    head.addEventListener("pointercancel", stop);
+  });
+
+  // The see-through setting is kept between visits.
+  const seeThrough = $("#debug-see-through");
+  const setSeeThrough = (value) => {
+    seeThrough.value = value;
+    panel.style.setProperty("--debug-cover", `${100 - Number(value)}%`);
+  };
+  setSeeThrough(localStorage.getItem("fire-debug-see-through") ?? seeThrough.value);
+  seeThrough.addEventListener("input", () => {
+    setSeeThrough(seeThrough.value);
+    localStorage.setItem("fire-debug-see-through", seeThrough.value);
   });
 
   panel.querySelectorAll("[data-test]").forEach((button) => {
@@ -711,7 +779,6 @@
       scheduleRerun();
     }
   });
-  document.querySelector("form")?.addEventListener("input", scheduleRerun);
-  document.querySelector("form")?.addEventListener("change", scheduleRerun);
+  window.addEventListener("fireplanupdate", scheduleRerun);
   window.addEventListener("load", runSummary);
 })();

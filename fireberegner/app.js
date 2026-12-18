@@ -2013,6 +2013,10 @@
       if (!latestOptimization) {
         renderOptimizationPreview(inputs, calculation);
       }
+      // Some plan changes, such as an applied allocation or a loaded plan
+      // code, set the form without input events. The debug panel listens
+      // for this event instead.
+      window.dispatchEvent(new Event("fireplanupdate"));
     } catch (error) {
       errorBox.textContent = error.message;
       errorBox.hidden = false;
