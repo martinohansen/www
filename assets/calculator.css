@@ -498,12 +498,19 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-@media (max-width: 560px) {
-  .field input,
-  .field select {
-    font-size: var(--text-data-md-size);
+/* Mobile Safari zooms the page when a control with text under 16px gets
+   focus. The rule is !important so that no component style can lower the
+   size on touch screens. It uses the pointer type instead of a width,
+   because phones in landscape are wider than the mobile breakpoint. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: var(--text-data-md-size) !important;
   }
+}
 
+@media (max-width: 560px) {
   .page-shell {
     padding-inline: 12px;
   }

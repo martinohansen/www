@@ -1710,10 +1710,6 @@ td:last-child {
 }
 
 @media (max-width: 560px) {
-  .plan-code-value {
-    font-size: var(--text-data-md-size);
-  }
-
   .page-header {
     margin-bottom: 14px;
   }
