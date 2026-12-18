@@ -130,10 +130,15 @@
 
   function readNumber(name, divisor = 1) {
     const input = form.elements[name];
-    const value = input.dataset.numberFormat
-      ? parseLocalizedNumber(input.value)
-      : Number(input.value);
-    return value / divisor;
+    if (input.dataset.numberFormat) {
+      return parseLocalizedNumber(input.value) / divisor;
+    }
+    // Number("") is 0, which would pass validation as a real value. A
+    // disabled field is not used by the plan, so it may stay empty.
+    if (!input.value.trim() && !input.disabled) {
+      return Number.NaN;
+    }
+    return Number(input.value) / divisor;
   }
 
   function formatNumberInput(input, preserveCaret = false) {
