@@ -413,7 +413,7 @@
                         type="number"
                         min="0"
                         step="0.1"
-                        value="7"
+                        value="8.3"
                         required
                       /><b>%</b></span
                     ></label
@@ -434,9 +434,28 @@
                         type="number"
                         min="0"
                         step="0.1"
-                        value="4"
+                        value="3.1"
                         aria-describedby="return-strategy-note"
                         disabled
+                        required
+                      /><b>%</b></span
+                    ></label
+                  >
+                  <label class="field"
+                    ><span
+                      >Årlige omkostninger
+                      <i
+                        title="Fonde og depot tager en andel af formuen hvert år (ÅOP). Beregningen trækker andelen fra alle afkast, også i de historiske forløb."
+                        >i</i
+                      ></span
+                    ><span class="input-suffix"
+                      ><input
+                        name="annualCostRate"
+                        type="number"
+                        min="0"
+                        max="10"
+                        step="0.01"
+                        value="0.1"
                         required
                       /><b>%</b></span
                     ></label
@@ -697,10 +716,10 @@
               </h2>
               <strong id="result-withdrawal"></strong>
               <p class="result-history-note" id="result-history-note">
-                Historiske forløb med verdens aktier og obligationer siden
-                1900.
+                Historiske udsving i verdens aktier og obligationer siden 1900
+                omkring dine afkast.
                 <i
-                  title="Den forventede alder bruger dit forventede afkast. Fra FIRE-året prøves planen med de faktiske årlige afkast for hvert startår fra 1900 til 2020. Et forløb holder, hvis det ønskede forbrug kan betales hele perioden. Den forsigtige alder er den tidligste alder, der holder i 9 ud af 10 forløb. Data: Jordà-Schularick-Taylor Macrohistory Database (CC BY-NC-SA 4.0)."
+                  title="Den forventede alder bruger dit forventede afkast hvert år. Forløbene bruger dit planlagte afkast fra i dag og lægger hvert historisk års afvigelse fra gennemsnittet oven på: aktiernes udsving på det forventede afkast og obligationernes på det defensive. Der er ét forløb for hvert startår fra 1900 til 2020. Et forløb, der når 2020, fortsætter fra 1900. Et forløb holder, hvis det ønskede forbrug kan betales hele perioden. Den forsigtige alder er den tidligste alder, der holder i 9 ud af 10 forløb. Data: Jordà-Schularick-Taylor Macrohistory Database (CC BY-NC-SA 4.0)."
                   >i</i
                 >
               </p>
@@ -1506,7 +1525,7 @@
     <script src="./life-annuity.js?v=20260905-2"></script>
     <script src="./calculations.js?v=20261216-1"></script>
     <script src="./plan-code.js?v=20261216-1"></script>
-    <script src="./app.js?v=20261216-3"></script>
-    <script src="./debug-overlay.js?v=20261216-2"></script>
+    <script src="./app.js?v=20261218-2"></script>
+    <script src="./debug-overlay.js?v=20261218-6"></script>
   </body>
 </html>

@@ -1,7 +1,7 @@
 // A floating debug panel for testing the return strategies against other
-// returns. It shows only when the page URL has ?debug. It reruns the
-// historical test whenever the plan changes, so the result is ready without
-// a click. Its settings are not part of the plan code.
+// returns. It shows only when the page URL has ?debug. It reruns the model
+// comparison whenever the plan changes, so the result is ready without a
+// click. Its settings are not part of the plan code.
 (function () {
   if (!new URLSearchParams(window.location.search).has("debug")) {
     return;
@@ -32,6 +32,25 @@
     style: "percent",
     maximumFractionDigits: 1,
   });
+  const decimal = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2 });
+  const MODELS = [
+    {
+      test: "historical",
+      label: "Nu: historie fra FIRE",
+      note: "Planlagt afkast før FIRE. Fra FIRE de historiske afkast, så niveauet kommer fra historien.",
+    },
+    {
+      test: "centeredHistorical",
+      label: "Centreret historie",
+      note: "Dit planlagte afkast hvert år fra i dag plus det historiske års afvigelse fra gennemsnittet.",
+    },
+    {
+      test: "centeredMonteCarlo",
+      label: "Centreret Monte Carlo",
+      note: "Dit planlagte afkast som median plus tilfældige udsving med historiens størrelse og sammenhæng.",
+    },
+  ];
+  const SERIES_COLORS = { stocks: "#3b6e8f", bonds: "#2f7d4f", plan: "#1d2b24" };
 
   const style = document.createElement("style");
   style.textContent = `
@@ -88,6 +107,8 @@
     .debug-legend { display: flex; flex-wrap: wrap; gap: 12px; }
     .debug-legend span { align-items: center; display: inline-flex; gap: 4px; }
     .debug-legend i { border-radius: 2px; display: inline-block; height: 10px; width: 14px; }
+    .debug-models td:first-child { white-space: nowrap; }
+    .debug-model-notes { color: var(--muted, #666); font-size: 12px; margin: 6px 0 0; padding-left: 18px; }
   `;
   document.head.append(style);
 
@@ -96,26 +117,52 @@
   panel.setAttribute("aria-label", "Debug af strategier");
   panel.innerHTML = `
     <div class="debug-head">
-      <strong>Historisk test</strong>
+      <strong>Modeller</strong>
       <span id="debug-summary-status" aria-live="polite"></span>
       <button type="button" id="debug-collapse" aria-expanded="true">Skjul</button>
     </div>
     <div class="debug-body" id="debug-body-wrap">
     <p id="debug-summary-note"></p>
-    <div class="debug-table-wrap"><table><thead><tr id="debug-summary-head"></tr></thead><tbody id="debug-summary-body"></tbody></table></div>
+    <div class="debug-table-wrap"><table class="debug-models"><thead><tr id="debug-summary-head"></tr></thead><tbody id="debug-summary-body"></tbody></table></div>
+    <ul class="debug-model-notes" id="debug-model-notes"></ul>
+    <details class="debug-details" id="debug-numbers" open>
+    <summary>Tal og afkast</summary>
+    <p id="debug-stats-status" aria-live="polite"></p>
+    <div class="debug-table-wrap"><table><thead><tr>
+      <th></th><th>Real</th><th>+ din inflation</th><th>Udsving</th><th>I modellen</th>
+    </tr></thead><tbody id="debug-stats-body"></tbody></table></div>
+    <p id="debug-stats-note"></p>
+    <div class="debug-row">
+      <label>Vis <select id="debug-returns-view">
+        <option value="growth">Vækst af 1 kr.</option>
+        <option value="annual">Årligt afkast</option>
+      </select></label>
+      <label>Del <select id="debug-returns-part">
+        <option value="stocks">Aktier og forventet afkast</option>
+        <option value="bonds">Obligationer og defensivt afkast</option>
+      </select></label>
+    </div>
+    <p id="debug-returns-note"></p>
+    <div class="debug-chart" id="debug-returns-chart"></div>
+    <div class="debug-legend" id="debug-returns-legend"></div>
+    </details>
     <details class="debug-details">
     <summary>Flere test og parametre</summary>
     <p>
-      Testene bruger planen i formularen. Planen går på FIRE ved den alder,
-      testen undersøger, og får derefter andre afkast. Afkastene rammer kun
-      aktiedelen. Aktieandelen er (afkast − obligationsafkast) / (forventet
-      afkast − obligationsafkast). Motoren kender hele forløbet på forhånd, så
-      en mangel viser sig som et lavere forbrug i alle år.
+      Testene bruger planen i formularen. Kursfald, Historisk og Monte Carlo
+      giver planen andre afkast fra den FIRE-alder, testen undersøger.
+      Afkastene rammer kun aktiedelen. Aktieandelen er (afkast −
+      obligationsafkast) / (forventet afkast − obligationsafkast). De
+      centrerede test giver udsving fra i dag omkring det planlagte afkast.
+      Motoren kender hele forløbet på forhånd, så en mangel viser sig som et
+      lavere forbrug i alle år.
     </p>
     <div class="debug-row">
       <button class="debug-button" type="button" data-test="crash">Kursfald</button>
       <button class="debug-button" type="button" data-test="historical">Historisk</button>
       <button class="debug-button" type="button" data-test="monteCarlo">Monte Carlo</button>
+      <button class="debug-button" type="button" data-test="centeredHistorical">Centreret historie</button>
+      <button class="debug-button" type="button" data-test="centeredMonteCarlo">Centreret Monte Carlo</button>
       <label><input type="checkbox" id="debug-auto" checked /> Kør igen, når noget ændres</label>
     </div>
     <p class="debug-status" id="debug-status" aria-live="polite"></p>
@@ -124,7 +171,7 @@
       <label>Kursfald i første FIRE-år (%)<input id="debug-crash" type="number" min="0" max="100" step="1" value="30" /></label>
       <label>Lavere aktieafkast fra FIRE (point)<input id="debug-lower" type="number" min="0" step="0.1" value="2" /></label>
       <label>Obligationsafkast (%)<input id="debug-bond" type="number" step="0.1" value="3" /></label>
-      <label>Aktieudsving i Monte Carlo (%)<input id="debug-volatility" type="number" min="0" step="1" value="16" /></label>
+      <label>Aktieudsving i ikke-centreret Monte Carlo (%)<input id="debug-volatility" type="number" min="0" step="1" value="16" /></label>
       <label>Monte Carlo-forløb<input id="debug-paths" type="number" min="10" step="100" value="500" /></label>
       <label>Startværdi for tilfældighed<input id="debug-seed" type="number" min="1" step="1" value="1" /></label>
       <label>Succesmål (%)<input id="debug-targets" type="text" value="50, 75, 90" /></label>
@@ -171,6 +218,7 @@
   let jobId = 0;
   let activeTest = null;
   let lastResult = null;
+  let lastStats = null;
   let debounceTimer = null;
 
   function percentValue(selector) {
@@ -229,7 +277,7 @@
           "Forbruget falder ved fejl (median)",
           "Værste forløb",
           "Tvangssalg",
-          test === "historical" ? "Startår" : "Forløb",
+          test.endsWith("istorical") ? "Startår" : "Forløb",
         ]
       : [
           "Strategi",
@@ -379,7 +427,7 @@
       return;
     }
     workers[channel]?.terminate();
-    const worker = new Worker("./scenario-worker.js?v=20261216-2");
+    const worker = new Worker("./scenario-worker.js?v=20261218-2");
     workers[channel] = worker;
     const currentJob = (jobId += 1);
     statusNode.textContent = "Beregner …";
@@ -414,41 +462,187 @@
     return node;
   }
 
+  // The summary compares the models for the strategy in the form. Each model
+  // runs in its own worker, so a fast model shows before a slow one.
   function runSummary() {
     const currentOptions = options();
+    const inputs = safeInputs();
+    if (!inputs) {
+      return;
+    }
+    $("#debug-summary-status").textContent = "";
     const data = $("#debug-data");
+    const strategyLabel = STRATEGIES.find(([key]) => key === inputs.returnStrategy)?.[1];
     $("#debug-summary-note").textContent =
-      `${data.options[data.selectedIndex].text}. FIRE-alderen, hvor planen ` +
-      "holder i den viste andel af de historiske forløb. Fed: strategien i formularen.";
-    startJob(
-      "summary",
-      "historical",
-      currentOptions,
-      $("#debug-summary-status"),
-      (rows, inputs) => renderSummary(rows, currentOptions.targets, inputs),
-    );
-  }
-
-  function renderSummary(rows, targets, inputs) {
+      `${strategyLabel}, ${data.options[data.selectedIndex].text}. ` +
+      "Holder: andelen af forløb, hvor planen holder ved den forventede alder. " +
+      "Procentkolonnerne: den tidligste alder, hvor planen holder i den andel af forløbene.";
     $("#debug-summary-head").replaceChildren(
-      ...["Strategi", "Forventet", "Holder", ...targets.map((target) => pct.format(target))]
+      ...["Model", "Forventet", "Holder", ...currentOptions.targets.map((target) => pct.format(target)), "Forløb", "Tid"]
         .map((text) => element("th", text)),
     );
+    $("#debug-model-notes").replaceChildren(
+      ...MODELS.map((model) => element("li", `${model.label}: ${model.note}`)),
+    );
     $("#debug-summary-body").replaceChildren(
-      ...rows.map((row) => {
+      ...MODELS.map((model) => {
         const tr = document.createElement("tr");
-        tr.classList.toggle("debug-current", row.strategy === inputs.returnStrategy);
-        tr.append(
-          ...[
-            row.label,
-            age(row.expectedFireAge),
-            pct.format(row.successRate),
-            ...row.targetFireAges.map(({ fireAge }) => age(fireAge)),
-          ].map((text) => element("td", text)),
+        tr.append(element("td", model.label));
+        const time = element("td", "");
+        tr.append(time);
+        startJob(
+          `summary-${model.test}`,
+          model.test,
+          { ...currentOptions, strategies: [inputs.returnStrategy] },
+          time,
+          ([row]) => {
+            time.textContent = time.textContent.replace("Beregnet på ", "");
+            time.before(
+              ...[
+                age(row.expectedFireAge),
+                pct.format(row.successRate),
+                ...row.targetFireAges.map(({ fireAge }) => age(fireAge)),
+                String(row.paths),
+              ].map((text) => element("td", text)),
+            );
+          },
         );
         return tr;
       }),
     );
+    startJob("stats", "stats", currentOptions, $("#debug-stats-status"), (stats, statInputs) => {
+      lastStats = { stats, inputs: statInputs };
+      $("#debug-stats-status").textContent = "";
+      renderStats();
+      renderReturnsChart();
+    });
+  }
+
+  function safeInputs() {
+    try {
+      return window.FireApp.readInputs();
+    } catch (error) {
+      $("#debug-summary-status").textContent = error.message;
+      return null;
+    }
+  }
+
+  const withInflation = (real, inputs) => (1 + real) * (1 + inputs.inflationRate) - 1;
+
+  function renderStats() {
+    const { stats, inputs } = lastStats;
+    const row = (label, values) => {
+      const tr = document.createElement("tr");
+      tr.append(element("th", label), ...values.map((text) => element("td", text)));
+      return tr;
+    };
+    const defensive = ["declining", "riskTent"].includes(inputs.returnStrategy)
+      ? `Dit defensive afkast: ${pct.format(inputs.defensiveReturnRate)}`
+      : "Bruges ikke af strategien";
+    $("#debug-stats-body").replaceChildren(
+      row("Aktier", [
+        pct.format(stats.stockStats.geometricMean),
+        pct.format(withInflation(stats.stockStats.geometricMean, inputs)),
+        pct.format(stats.stockStats.standardDeviation),
+        `Dit forventede afkast: ${pct.format(inputs.returnRate)}`,
+      ]),
+      row("Obligationer", [
+        pct.format(stats.bondStats.geometricMean),
+        pct.format(withInflation(stats.bondStats.geometricMean, inputs)),
+        pct.format(stats.bondStats.standardDeviation),
+        defensive,
+      ]),
+    );
+    $("#debug-stats-note").textContent =
+      `${stats.firstYear}–${stats.firstYear + stats.stocks.length - 1}. ` +
+      "Real: gennemsnitlig årlig vækst efter inflation (geometrisk). Udsving: standardafvigelse pr. år. " +
+      `Din inflation er ${pct.format(inputs.inflationRate)}. ` +
+      `Sammenhæng mellem aktie- og obligationsudsving: ${decimal.format(stats.logCorrelation)}. ` +
+      `Omkostninger på ${pct.format(inputs.annualCostRate ?? 0)} trækkes fra alle afkast i alle modeller. ` +
+      "Centreret historie bruger alle startår. Et forløb, der når det sidste år, fortsætter fra det første.";
+  }
+
+  // The chart shows the historical returns with the plan's inflation next to
+  // the centered returns that the centered models put into the plan.
+  function renderReturnsChart() {
+    if (!lastStats) {
+      return;
+    }
+    const { stats, inputs } = lastStats;
+    const view = $("#debug-returns-view").value;
+    const part = $("#debug-returns-part").value;
+    const real = part === "stocks" ? stats.stocks : stats.bonds;
+    const average = (part === "stocks" ? stats.stockStats : stats.bondStats).geometricMean;
+    const planned = part === "stocks" ? inputs.returnRate : inputs.defensiveReturnRate;
+    const historical = real.map((value) => withInflation(value, inputs));
+    const centered = real.map((value) => (1 + planned) * ((1 + value) / (1 + average)) - 1);
+    const years = real.map((_value, index) => stats.firstYear + index);
+    const color = SERIES_COLORS[part];
+    const plannedLabel = part === "stocks" ? "dit forventede afkast" : "dit defensive afkast";
+    const growth = (returns) => {
+      let value = 1;
+      return [1, ...returns.map((rate) => (value *= 1 + rate))];
+    };
+    const series =
+      view === "growth"
+        ? [
+            { label: "Historisk", values: growth(historical), opacity: 0.45 },
+            { label: "Centreret", values: growth(centered), opacity: 1 },
+            { label: `Fast ${plannedLabel}`, values: growth(real.map(() => planned)), dash: true },
+          ]
+        : [
+            { label: "Historisk", values: historical, opacity: 0.45 },
+            { label: "Centreret", values: centered, opacity: 1 },
+            { label: `Fast ${plannedLabel}`, values: real.map(() => planned), dash: true },
+          ];
+    const xs = view === "growth" ? [years[0], ...years.map((year) => year + 1)] : years;
+    $("#debug-returns-note").textContent =
+      view === "growth"
+        ? "Logaritmisk akse. Centreret vokser med dit afkast over hele perioden, men med historiens udsving undervejs."
+        : `Centreret er hvert historisk år flyttet, så gennemsnittet bliver ${plannedLabel}.`;
+
+    const width = 680;
+    const height = 260;
+    const margin = { top: 10, right: 12, bottom: 26, left: 56 };
+    const transform = view === "growth" ? Math.log : (value) => value;
+    const all = series.flatMap(({ values }) => values.map(transform));
+    const low = Math.min(...all, view === "growth" ? 0 : -0.1);
+    const high = Math.max(...all);
+    const x = (year) =>
+      margin.left + ((year - xs[0]) / (xs.at(-1) - xs[0])) * (width - margin.left - margin.right);
+    const y = (value) =>
+      height - margin.bottom -
+      ((transform(value) - low) / (high - low || 1)) * (height - margin.top - margin.bottom);
+    const parts = [];
+    const ticks =
+      view === "growth"
+        ? Array.from({ length: Math.floor(high / Math.log(10)) + 1 }, (_v, index) => 10 ** index)
+        : [-0.4, -0.2, 0, 0.2, 0.4, 0.6].filter((value) => value >= low && value <= high);
+    ticks.forEach((value) => {
+      parts.push(
+        `<line x1="${margin.left}" x2="${width - margin.right}" y1="${y(value)}" y2="${y(value)}" stroke="#e5e5e5" />`,
+        `<text x="${margin.left - 6}" y="${y(value) + 4}" text-anchor="end" font-size="11" fill="#666">${view === "growth" ? compactKr.format(value) : pct.format(value)}</text>`,
+      );
+    });
+    for (let year = Math.ceil(xs[0] / 20) * 20; year <= xs.at(-1); year += 20) {
+      parts.push(
+        `<text x="${x(year)}" y="${height - 8}" text-anchor="middle" font-size="11" fill="#666">${year}</text>`,
+      );
+    }
+    series.forEach(({ values, opacity = 1, dash }) => {
+      const d = values.map((value, index) => `${index ? "L" : "M"}${x(xs[index])},${y(value)}`).join("");
+      parts.push(
+        `<path d="${d}" fill="none" stroke="${dash ? SERIES_COLORS.plan : color}" stroke-opacity="${opacity}" stroke-width="${dash ? 1.5 : 2}"${dash ? ' stroke-dasharray="5 4"' : ""} />`,
+      );
+    });
+    $("#debug-returns-chart").innerHTML =
+      `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Historiske og centrerede afkast">${parts.join("")}</svg>`;
+    $("#debug-returns-legend").innerHTML = series
+      .map(
+        ({ label, opacity = 1, dash }) =>
+          `<span><i style="background:${dash ? SERIES_COLORS.plan : color};opacity:${opacity}"></i>${label}</span>`,
+      )
+      .join("");
   }
 
   function run(test) {
@@ -509,6 +703,8 @@
     button.addEventListener("click", () => run(button.dataset.test));
   });
   $("#debug-metric").addEventListener("change", renderChart);
+  $("#debug-returns-view").addEventListener("change", renderReturnsChart);
+  $("#debug-returns-part").addEventListener("change", renderReturnsChart);
   $("#debug-chart-strategy").addEventListener("change", renderChart);
   panel.addEventListener("change", (event) => {
     if (event.target.closest(".debug-grid, #debug-strategies")) {

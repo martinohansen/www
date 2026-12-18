@@ -767,6 +767,15 @@
       throw new Error("Det forventede afkast skal være 0 % eller højere.");
     }
 
+    const annualCostRate = inputs.annualCostRate ?? 0;
+    if (
+      !Number.isFinite(annualCostRate) ||
+      annualCostRate < 0 ||
+      annualCostRate >= 1
+    ) {
+      throw new Error("De årlige omkostninger skal være mellem 0 og 100 %.");
+    }
+
     const selectedReturnStrategy = returnStrategy(inputs);
     if (!Object.values(RETURN_STRATEGY).includes(selectedReturnStrategy)) {
       throw new Error("Vælg en gyldig nedsparingsstrategi.");
@@ -2537,6 +2546,23 @@
     } = {},
   ) {
     assertInputs(inputs);
+    // The annual cost is a share of the invested balance, so every return is
+    // used after cost. Scenario tests give and receive returns before cost.
+    const costRate = inputs.annualCostRate ?? 0;
+    if (costRate > 0) {
+      const afterCost = (rate) => (1 + rate) * (1 - costRate) - 1;
+      const beforeCost = (rate) => (1 + rate) / (1 - costRate) - 1;
+      inputs = {
+        ...inputs,
+        returnRate: afterCost(inputs.returnRate),
+        defensiveReturnRate: afterCost(defensiveReturnRate(inputs)),
+      };
+      if (adjustReturn) {
+        const adjustBeforeCost = adjustReturn;
+        adjustReturn = (year, plannedReturn) =>
+          afterCost(adjustBeforeCost(year, beforeCost(plannedReturn)));
+      }
+    }
     const scenario = {
       adjustReturn,
       fixedLoanShare: loanShare,

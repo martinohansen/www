@@ -190,11 +190,15 @@
       : STRATEGIES;
   }
 
-  // Runs each strategy on many return paths that start in its first FIRE
-  // year. pathsFor(years) returns paths of that many years, each
-  // { label, stocks, bonds } with nominal returns. Besides the result at the
-  // expected FIRE age, the test finds the earliest FIRE age that holds in each
-  // target share of the paths.
+  // Runs each strategy on many return paths. pathsFor(years) returns paths
+  // of that many years, each { label, stocks, bonds }. Besides the result at
+  // the expected FIRE age, the test finds the earliest FIRE age that holds in
+  // each target share of the paths.
+  //
+  // By default a path starts in the FIRE year, the years before FIRE get the
+  // planned return, and the path holds nominal returns. With fromToday, a
+  // path starts in the first plan year, and blend(plannedReturn, path, index,
+  // inputs) turns the planned return and the path into the year's return.
   function runPathTest(
     plan,
     pathsFor,
@@ -203,6 +207,8 @@
       targets = [0.5, 0.75, 0.9],
       strategies = null,
       onProgress = null,
+      fromToday = false,
+      blend = null,
     } = {},
     calculationDate = new Date(),
   ) {
@@ -211,6 +217,12 @@
         (plannedReturn - bondReturn) / (plan.returnRate - bondReturn);
       return Math.min(1, Math.max(0, share));
     }
+    const yearReturn =
+      blend ??
+      ((plannedReturn, path, index) => {
+        const share = equityShare(plannedReturn);
+        return share * path.stocks[index] + (1 - share) * path.bonds[index];
+      });
 
     const lastFireYear = plan.retirementAge - plan.currentAge;
     const finalYear = lastFireYear + plan.payoutYears;
@@ -221,6 +233,11 @@
       });
     const chosen = selectedStrategies(strategies);
     let finishedStrategies = 0;
+    let pathsFromToday = null;
+    const pathsFrom = (fireYear) =>
+      fromToday
+        ? (pathsFromToday ??= pathsFor(finalYear))
+        : pathsFor(finalYear - fireYear);
 
     function evaluateFireYear(inputs, fireYear, recordBands) {
       // The plan for the FIRE year is made on the expected path. On every
@@ -231,18 +248,19 @@
       const plannedPensionStopYear = plannedStopYear(expected);
       const wealthByYear = [];
       const spendingByYear = [];
-      const results = pathsFor(finalYear - fireYear).map((path) => {
+      const results = pathsFrom(fireYear).map((path) => {
         const result = run(inputs, {
           fireYear,
           loanShare: plannedLoanShare,
           pensionStopYear: plannedPensionStopYear,
           adjustReturn: (year, plannedReturn) => {
+            if (fromToday) {
+              return yearReturn(plannedReturn, path, year, inputs);
+            }
             if (year < fireYear) {
               return plannedReturn;
             }
-            const share = equityShare(plannedReturn);
-            const index = year - fireYear;
-            return share * path.stocks[index] + (1 - share) * path.bonds[index];
+            return yearReturn(plannedReturn, path, year - fireYear, inputs);
           },
         });
         const drawdownRows = result.planRows.filter(
@@ -359,9 +377,6 @@
     });
   }
 
-  // Every US start year with enough later years. Returns are made real with
-  // the historical inflation and then nominal with the plan's inflation, so
-  // they match the engine's inflation assumption.
   // Real annual returns of each data set. A test can limit a data set to
   // the years from `from` to `to`.
   const HISTORICAL_DATA = Object.freeze({
@@ -381,11 +396,8 @@
     },
   });
 
-  function runHistoricalTest(
-    plan,
-    { data = "us", from = -Infinity, to = Infinity, ...options } = {},
-    calculationDate = new Date(),
-  ) {
+  // The years of a data set from `from` to `to`, with real returns.
+  function historicalPeriod(data, from = -Infinity, to = Infinity) {
     const series = HISTORICAL_DATA[data];
     if (!series) {
       throw new Error(`Ukendt datasæt: ${data}`);
@@ -394,16 +406,182 @@
     const firstYear = Math.max(series.firstYear, from);
     const offset = firstYear - series.firstYear;
     const count = Math.min(lastYear, to) - firstYear + 1;
+    return {
+      firstYear,
+      stocks: series.stocks.slice(offset, offset + count),
+      bonds: series.bonds.slice(offset, offset + count),
+    };
+  }
+
+  function geometricMean(returns) {
+    return (
+      Math.exp(
+        returns.reduce((total, value) => total + Math.log(1 + value), 0) /
+          returns.length,
+      ) - 1
+    );
+  }
+
+  function standardDeviation(values) {
+    const mean = values.reduce((total, value) => total + value, 0) / values.length;
+    return Math.sqrt(
+      values.reduce((total, value) => total + (value - mean) ** 2, 0) /
+        (values.length - 1),
+    );
+  }
+
+  function correlation(first, second) {
+    const mean = (values) =>
+      values.reduce((total, value) => total + value, 0) / values.length;
+    const firstMean = mean(first);
+    const secondMean = mean(second);
+    const covariance = mean(
+      first.map(
+        (value, index) => (value - firstMean) * (second[index] - secondMean),
+      ),
+    );
+    return (
+      (covariance * first.length) /
+      (first.length - 1) /
+      (standardDeviation(first) * standardDeviation(second))
+    );
+  }
+
+  // Averages and swings of a data set's real returns, and the yearly series.
+  function historicalStats({ data = "us", from, to } = {}) {
+    const period = historicalPeriod(data, from, to);
+    if (period.stocks.length < 2) {
+      throw new Error("Datasættet skal have mindst to år.");
+    }
+    const describe = (returns) => {
+      const logs = returns.map((value) => Math.log(1 + value));
+      return {
+        geometricMean: geometricMean(returns),
+        arithmeticMean:
+          returns.reduce((total, value) => total + value, 0) / returns.length,
+        standardDeviation: standardDeviation(returns),
+        logStandardDeviation: standardDeviation(logs),
+      };
+    };
+    return {
+      ...period,
+      stockStats: describe(period.stocks),
+      bondStats: describe(period.bonds),
+      logCorrelation: correlation(
+        period.stocks.map((value) => Math.log(1 + value)),
+        period.bonds.map((value) => Math.log(1 + value)),
+      ),
+    };
+  }
+
+  // The equity share of a planned return. The expected return is the risky
+  // part of the plan and the defensive return is the safe part, so a planned
+  // return between them mixes the swings of both.
+  function riskyShare(plannedReturn, inputs) {
+    if (!["declining", "riskTent"].includes(inputs.returnStrategy)) {
+      return 1;
+    }
+    const defensive = inputs.defensiveReturnRate ?? 0.04;
+    const spread = inputs.returnRate - defensive;
+    if (spread <= 1e-9) {
+      return 1;
+    }
+    return Math.min(1, Math.max(0, (plannedReturn - defensive) / spread));
+  }
+
+  // A centered path holds each year's growth factor relative to the average
+  // year, so the plan keeps its own level and gets the swings of the path.
+  function centeredReturn(plannedReturn, path, index, inputs) {
+    const share = riskyShare(plannedReturn, inputs);
+    return (
+      (1 + plannedReturn) *
+        (1 + share * path.stocks[index] + (1 - share) * path.bonds[index]) -
+      1
+    );
+  }
+
+  // Every start year of the data set gives a path from the first plan year.
+  // A path that passes the last year continues from the first year, so each
+  // start year gives a full path.
+  function runCenteredHistoricalTest(
+    plan,
+    { data = "us", from = -Infinity, to = Infinity, ...options } = {},
+    calculationDate = new Date(),
+  ) {
+    const period = historicalPeriod(data, from, to);
+    const centered = (returns) => {
+      const average = geometricMean(returns);
+      return returns.map((value) => (1 + value) / (1 + average) - 1);
+    };
+    const stocks = centered(period.stocks);
+    const bonds = centered(period.bonds);
+    const pathsFor = (years) =>
+      stocks.map((_value, start) => {
+        const index = (year) => (start + year) % stocks.length;
+        return {
+          label: String(period.firstYear + start),
+          stocks: Array.from({ length: years }, (_unused, year) => stocks[index(year)]),
+          bonds: Array.from({ length: years }, (_unused, year) => bonds[index(year)]),
+        };
+      });
+    return runPathTest(
+      plan,
+      pathsFor,
+      { ...options, fromToday: true, blend: centeredReturn },
+      calculationDate,
+    );
+  }
+
+  // Random years whose swings, and the link between stock and bond swings,
+  // match the data set. The median year has the planned return.
+  function runCenteredMonteCarloTest(
+    plan,
+    { paths = 1000, seed = 1, data = "us", from, to, ...options } = {},
+    calculationDate = new Date(),
+  ) {
+    const stats = historicalStats({ data, from, to });
+    const stockSwing = stats.stockStats.logStandardDeviation;
+    const bondSwing = stats.bondStats.logStandardDeviation;
+    const link = stats.logCorrelation;
+    const pathsFor = (years) => {
+      const random = seededRandom(seed);
+      return Array.from({ length: paths }, () => {
+        const stocks = [];
+        const bonds = [];
+        for (let year = 0; year < years; year += 1) {
+          const first = standardNormal(random);
+          const second =
+            link * first + Math.sqrt(1 - link ** 2) * standardNormal(random);
+          stocks.push(Math.exp(stockSwing * first) - 1);
+          bonds.push(Math.exp(bondSwing * second) - 1);
+        }
+        return { label: null, stocks, bonds };
+      });
+    };
+    return runPathTest(
+      plan,
+      pathsFor,
+      { ...options, fromToday: true, blend: centeredReturn },
+      calculationDate,
+    );
+  }
+
+  // Every start year with enough later years gives a path from the FIRE
+  // year. Real returns are made nominal with the plan's inflation, so they
+  // match the engine's inflation assumption.
+  function runHistoricalTest(
+    plan,
+    { data = "us", from = -Infinity, to = Infinity, ...options } = {},
+    calculationDate = new Date(),
+  ) {
+    const period = historicalPeriod(data, from, to);
+    const count = period.stocks.length;
     const toPlanNominal = (real) => (1 + real) * (1 + plan.inflationRate) - 1;
     const pathsFor = (years) =>
       Array.from({ length: Math.max(0, count - years + 1) }, (_value, start) => ({
-        label: String(firstYear + start),
-        stocks: series.stocks
-          .slice(offset + start, offset + start + years)
-          .map(toPlanNominal),
-        bonds: series.bonds
-          .slice(offset + start, offset + start + years)
-          .map(toPlanNominal),
+        label: String(period.firstYear + start),
+        stocks: period.stocks.slice(start, start + years).map(toPlanNominal),
+        bonds: period.bonds.slice(start, start + years).map(toPlanNominal),
       }));
     return runPathTest(plan, pathsFor, options, calculationDate);
   }
@@ -434,5 +612,12 @@
     return runPathTest(plan, pathsFor, options, calculationDate);
   }
 
-  return { runScenarios, runHistoricalTest, runMonteCarloTest };
+  return {
+    runScenarios,
+    runHistoricalTest,
+    runMonteCarloTest,
+    runCenteredHistoricalTest,
+    runCenteredMonteCarloTest,
+    historicalStats,
+  };
 });

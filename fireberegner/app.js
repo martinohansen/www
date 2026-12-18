@@ -300,6 +300,7 @@
       askTax: readNumber("askTax", 100),
       freeFundsInventoryShare: readNumber("freeFundsInventoryShare", 100),
       returnRate: readNumber("returnRate", 100),
+      annualCostRate: readNumber("annualCostRate", 100),
       inflationRate: readNumber("inflationRate", 100),
       lifeAnnuityPayoutRate: readNumber("lifeAnnuityPayoutRate", 100),
       defensiveReturnRate: readNumber("defensiveReturnRate", 100),
@@ -329,6 +330,7 @@
     "askTax",
     "freeFundsInventoryShare",
     "returnRate",
+    "annualCostRate",
     "inflationRate",
     "lifeAnnuityPayoutRate",
     "defensiveReturnRate",
@@ -1639,7 +1641,7 @@
     });
   }
 
-  const HISTORY_WORKER_URL = "./scenario-worker.js?v=20261216-2";
+  const HISTORY_WORKER_URL = "./scenario-worker.js?v=20261218-2";
   const resultAges = document.querySelector("#result-heading");
   const holdsPlaceholder = "Holder i … ud af 10 forløb";
   let historyWorker = null;
@@ -1673,7 +1675,7 @@
     setText("result-careful-holds", holdsText(careful.share));
   }
 
-  // The historical test can take a second, so it runs in a worker once the
+  // The centered historical test can take a second, so it runs in a worker once the
   // form has been quiet for a moment. The expected age shows at once. The
   // last history result stays, dimmed, until the new one arrives, so the
   // card keeps its height while the test runs.
@@ -1712,7 +1714,7 @@
       });
       worker.postMessage({
         jobId,
-        test: "historical",
+        test: "centeredHistorical",
         inputs,
         options: {
           data: "world",

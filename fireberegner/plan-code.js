@@ -30,6 +30,7 @@
     "askTax",
     "freeFundsInventoryShare",
     "returnRate",
+    "annualCostRate",
     "inflationRate",
     "lifeAnnuityPayoutRate",
     "defensiveReturnRate",
@@ -147,6 +148,10 @@
     }
     if (isPlainObject(inputs) && !Object.hasOwn(inputs, "loanInterestRate")) {
       inputs = { ...inputs, loanInterestRate: 0.043, loanToValueLimit: 0.8 };
+    }
+    // Plans saved without a cost field keep their results.
+    if (isPlainObject(inputs) && !Object.hasOwn(inputs, "annualCostRate")) {
+      inputs = { ...inputs, annualCostRate: 0 };
     }
     if (!hasExactKeys(inputs, INPUT_FIELDS)) {
       throw new Error("Koden indeholder ikke alle FIRE-input.");

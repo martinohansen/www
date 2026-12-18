@@ -3,6 +3,9 @@ const {
   runScenarios,
   runHistoricalTest,
   runMonteCarloTest,
+  runCenteredHistoricalTest,
+  runCenteredMonteCarloTest,
+  historicalStats,
 } = require("./scenarios.js");
 
 const asOfDate = new Date(2026, 11, 15);
@@ -105,5 +108,31 @@ const [worldSince1971] = runHistoricalTest(
 );
 assert.equal(world.paths - worldSince1971.paths, 1971 - 1900);
 assert.throws(() => runHistoricalTest(plan, { data: "mars" }, asOfDate));
+
+// A centered path keeps the plan's level and adds the swings of the data set.
+const flatStats = historicalStats({ data: "world", from: 1900 });
+const centeredOptions = { ...worldOptions, data: "world", from: 1900 };
+const [centered] = runCenteredHistoricalTest(plan, centeredOptions, asOfDate);
+assert.equal(centered.paths, flatStats.stocks.length);
+assert.equal(centered.expectedFireAge, world.expectedFireAge);
+assert.ok(centered.successRate > 0 && centered.successRate < 1);
+assert.throws(
+  () => runCenteredMonteCarloTest(plan, { data: "world", from: 2020 }, asOfDate),
+  /mindst to år/,
+);
+// A higher expected return moves the centered 90 % age, because the level
+// comes from the plan and not from the data set.
+const [centeredHigher] = runCenteredHistoricalTest(
+  { ...plan, returnRate: 0.09 },
+  centeredOptions,
+  asOfDate,
+);
+assert.ok(
+  centeredHigher.targetFireAges[0].fireAge < centered.targetFireAges[0].fireAge,
+);
+assertPathTest(
+  runCenteredMonteCarloTest(plan, { targets, paths: 40, strategies: ["riskTent"] }, asOfDate),
+  targets,
+);
 
 console.log("Scenario tests passed");

@@ -24,6 +24,7 @@ const planInputs = {
   askTax: 0.17,
   freeFundsInventoryShare: 0.25,
   returnRate: 0.07,
+  annualCostRate: 0.001,
   inflationRate: 0.021,
   lifeAnnuityPayoutRate: 0.025,
   defensiveReturnRate: 0.04,
@@ -63,6 +64,13 @@ delete preLoanInputs.loanToValueLimit;
 assert.deepEqual(
   decodePlan(encodedPayload({ calculator: "fire", inputs: preLoanInputs })),
   planInputs,
+);
+const preCostInputs = { ...planInputs };
+delete preCostInputs.annualCostRate;
+assert.equal(
+  decodePlan(encodedPayload({ calculator: "fire", inputs: preCostInputs }))
+    .annualCostRate,
+  0,
 );
 const legacyInputs = { ...planInputs };
 delete legacyInputs.lifeAnnuityPayoutRate;

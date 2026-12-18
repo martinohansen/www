@@ -5,13 +5,16 @@ importScripts(
   "./calculations.js?v=20261216-1",
   "./historical-returns.js?v=20261215-1",
   "./world-returns.js?v=20261215-1",
-  "./scenarios.js?v=20261215-6",
+  "./scenarios.js?v=20261218-1",
 );
 
 const TESTS = {
   crash: FireScenarios.runScenarios,
   historical: FireScenarios.runHistoricalTest,
   monteCarlo: FireScenarios.runMonteCarloTest,
+  centeredHistorical: FireScenarios.runCenteredHistoricalTest,
+  centeredMonteCarlo: FireScenarios.runCenteredMonteCarloTest,
+  stats: (_inputs, options) => FireScenarios.historicalStats(options),
 };
 
 self.addEventListener("message", ({ data }) => {

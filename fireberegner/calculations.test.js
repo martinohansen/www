@@ -439,6 +439,46 @@ assert.throws(
   /forventede afkast skal være 0 % eller højere/,
 );
 assert.throws(
+  () => calculateFire({ ...standardInputs, annualCostRate: -0.001 }, asOfDate),
+  /årlige omkostninger skal være mellem 0 og 100 %/,
+);
+
+// An annual cost is the same as a lower return on every balance, and a
+// scenario return is given before cost.
+{
+  const costRate = 0.005;
+  const withCost = { ...standardInputs, annualCostRate: costRate };
+  const lowerReturn = {
+    ...standardInputs,
+    returnRate: (1 + standardInputs.returnRate) * (1 - costRate) - 1,
+    defensiveReturnRate:
+      (1 + (standardInputs.defensiveReturnRate ?? 0.04)) * (1 - costRate) - 1,
+  };
+  const balances = (result) => result.planRows.map((row) => row.totalBalance);
+  assert.deepEqual(
+    balances(calculateFire({ ...standardInputs, annualCostRate: 0 }, asOfDate)),
+    balances(calculateFire(standardInputs, asOfDate)),
+  );
+  const costResult = calculateFire(withCost, asOfDate);
+  assert.deepEqual(balances(costResult), balances(calculateFire(lowerReturn, asOfDate)));
+  assert.ok(
+    costResult.planRows[3].totalBalance <
+      calculateFire(standardInputs, asOfDate).planRows[3].totalBalance,
+  );
+  const fireYear = costResult.fireRow.age - standardInputs.currentAge;
+  const planned = calculateFire(withCost, asOfDate, { fireYear });
+  const replayed = calculateFire(withCost, asOfDate, {
+    fireYear,
+    adjustReturn: (_year, plannedReturn) => {
+      assert.ok(Math.abs(plannedReturn - standardInputs.returnRate) < 1e-12);
+      return plannedReturn;
+    },
+  });
+  balances(replayed).forEach((balance, index) =>
+    assert.ok(Math.abs(balance - balances(planned)[index]) < 1e-6),
+  );
+}
+assert.throws(
   () =>
     calculateFire({ ...standardInputs, pensionWithdrawalTax: 1.01 }, asOfDate),
   /Skattesatser skal være mellem 0 og 100 %/,
