@@ -1485,8 +1485,10 @@
     const pensionStopAge = calculation.pensionStopRow
       ? Math.min(calculation.pensionStopRow.age, fireAge)
       : fireAge;
+    // A life annuity in payout has no balance. The chart shows the value
+    // behind its future payments, as the year table does.
     const pensionValue = (row) =>
-      row.ratePension + row.lifeAnnuity + row.ageSavings;
+      row.ratePension + row.lifeAnnuityDepotValue + row.ageSavings;
     const freeFundsValue = (row) => row.freeFunds + row.ask;
     const showsLoan = calculation.securitiesLoanEnabled;
     const rawMax = Math.max(
@@ -1671,7 +1673,7 @@
           row.loanBalance,
         );
       }
-      const netBalance = row.totalBalance - row.loanBalance;
+      const netBalance = row.totalDepotValue - row.loanBalance;
       tooltip.setAttribute("transform", `translate(${tooltipX} ${tooltipY})`);
       svg.querySelector("#chart-tooltip-title").textContent =
         `${row.date.getFullYear()} · ${ages.format(row.age)} år`;
