@@ -19,7 +19,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../assets/calculator.css" />
-    <link rel="stylesheet" href="./styles.css?v=20261218-1" />
+    <link rel="stylesheet" href="./styles.css?v=20261218-5" />
     <script
       src="https://cdn.counter.dev/script.js"
       data-id="4095a605-a908-4fd5-bf8f-5900185e9a73"
@@ -704,25 +704,17 @@
               <p>Din plan</p>
               <h2 id="result-heading" class="result-ages">
                 <span class="result-age">
-                  <span class="result-age-label" id="result-fire-label">Forventet</span>
+                  <span class="result-age-label" id="result-fire-label">…</span>
                   <span id="result-fire-age"></span>
                   <span class="result-age-note" id="result-fire-holds"></span>
                 </span>
                 <span class="result-age" id="result-careful">
-                  <span class="result-age-label" id="result-careful-label">Forsigtig</span>
+                  <span class="result-age-label" id="result-careful-label">…</span>
                   <span id="result-careful-age"></span>
                   <span class="result-age-note" id="result-careful-holds"></span>
                 </span>
               </h2>
               <strong id="result-withdrawal"></strong>
-              <p class="result-history-note" id="result-history-note">
-                Historiske udsving i verdens aktier og obligationer siden 1900
-                omkring dine afkast.
-                <i
-                  title="Den forventede alder bruger dit forventede afkast hvert år. Forløbene bruger dit planlagte afkast fra i dag og lægger hvert historisk års afvigelse fra gennemsnittet oven på: aktiernes udsving på det forventede afkast og obligationernes på det defensive. Der er ét forløb for hvert startår fra 1900 til 2020. Et forløb, der når 2020, fortsætter fra 1900. Et forløb holder, hvis det ønskede forbrug kan betales hele perioden. Den forsigtige alder er den tidligste alder, der holder i 9 ud af 10 forløb. Data: Jordà-Schularick-Taylor Macrohistory Database (CC BY-NC-SA 4.0)."
-                  >i</i
-                >
-              </p>
             </header>
 
             <div class="result-milestones" aria-label="Planens milepæle">
@@ -1295,12 +1287,25 @@
 
           <footer class="calculator-notes">
             <p>
+              <strong>Historiske forløb:</strong> Hvert forløb bruger dit
+              planlagte afkast fra i dag og lægger et historisk års udsving
+              omkring gennemsnittet oven på: aktiernes udsving på det
+              forventede afkast og obligationernes på det defensive. Der er
+              ét forløb for hvert startår fra 1900 til 2020. Et forløb, der
+              når 2020, fortsætter fra 1900. Et forløb holder, hvis det
+              ønskede forbrug kan betales i hele perioden. "Holder i 9 ud af
+              10 forløb" betyder, at det gælder i 9 af 10 forløb, og den
+              forsigtige alder er den tidligste alder, hvor det gælder.
+              Fremtiden kan svinge mere end historien. Data:
+              Jordà-Schularick-Taylor Macrohistory Database (CC BY-NC-SA 4.0).
+            </p>
+            <p>
               <strong>Afkast og udbetalinger:</strong> Beregningen bruger den
               valgte, deterministiske nedsparingsstrategi og viser alle beløb i
               dagens kroner. Strategierne simulerer ikke markedsudsving eller
-              rækkefølgerisiko. Indbetalinger antages at ske midt i hvert
-              beregningsår som en tilnærmelse til løbende indbetalinger. Det
-              giver årets indbetalinger et halvt års beregnet afkast. Hævninger
+              rækkefølgerisiko. Det gør de historiske forløb. Indbetalinger
+              antages at ske midt i hvert beregningsår som en tilnærmelse til
+              løbende indbetalinger. Det giver årets indbetalinger et halvt års beregnet afkast. Hævninger
               sker ved starten af hver udbetalingsperiode.
             </p>
             <p>
@@ -1525,7 +1530,7 @@
     <script src="./life-annuity.js?v=20260905-2"></script>
     <script src="./calculations.js?v=20261216-1"></script>
     <script src="./plan-code.js?v=20261216-1"></script>
-    <script src="./app.js?v=20261218-6"></script>
+    <script src="./app.js?v=20261218-9"></script>
     <script src="./debug-overlay.js?v=20261218-6"></script>
   </body>
 </html>

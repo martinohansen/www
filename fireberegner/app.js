@@ -1656,9 +1656,9 @@
     "Optimistisk",
     "Optimistisk",
     "Realistisk",
-    "Sandsynlig",
-    "Sandsynlig",
-    "Sandsynlig",
+    "Pragmatisk",
+    "Pragmatisk",
+    "Pragmatisk",
     "Forsigtig",
     "Forsigtig",
   ];
@@ -1707,14 +1707,16 @@
     historyWorker?.terminate();
     historyWorker = null;
     document.querySelector("#result-careful").hidden = !fire;
-    document.querySelector("#result-history-note").hidden = !fire;
     resultAges.classList.toggle("is-updating", Boolean(fire));
     if (!fire) {
       setText("result-fire-label", "Forventet");
       setText("result-fire-holds", "");
+      setText("result-careful-age", "");
       return;
     }
     if (!document.querySelector("#result-careful-age").textContent) {
+      setText("result-fire-label", "…");
+      setText("result-careful-label", "…");
       setText("result-fire-holds", holdsPlaceholder);
       setText("result-careful-age", "…");
       setText("result-careful-holds", holdsPlaceholder);

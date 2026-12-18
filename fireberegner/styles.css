@@ -982,38 +982,16 @@
   display: none;
 }
 
+.result-ages.is-updating .result-age-label,
 .result-ages.is-updating .result-age-note,
 .result-ages.is-updating #result-careful-age {
   opacity: 0.55;
 }
 
+.result-age-label,
 .result-age-note,
 #result-careful-age {
   transition: opacity 150ms ease;
-}
-
-.result-card > header .result-history-note {
-  color: rgb(255 255 255 / 68%);
-  font-size: var(--text-data-sm-size);
-  line-height: var(--text-data-sm-line);
-  margin: var(--space-3) 0 0;
-}
-
-.result-history-note[hidden] {
-  display: none;
-}
-
-.result-history-note i {
-  align-items: center;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  display: inline-flex;
-  font-size: var(--text-info-icon-size);
-  font-style: normal;
-  height: 13px;
-  justify-content: center;
-  vertical-align: 0.1em;
-  width: 13px;
 }
 
 .result-card > header strong {
