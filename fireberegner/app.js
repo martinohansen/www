@@ -2083,7 +2083,7 @@
       calculation.annualNonDeductibleRatePensionContribution <= 0;
     ratePensionSplitMessage.textContent =
       calculation.annualNonDeductibleRatePensionContribution > 0
-        ? `${currency.format(calculation.annualDeductibleRatePensionContribution)} behandles med fradrag, og ${currency.format(calculation.annualNonDeductibleRatePensionContribution)} behandles som hovedstol uden fradrag.`
+        ? `${currency.format(calculation.annualDeductibleRatePensionContribution)} får fradrag. ${currency.format(calculation.annualNonDeductibleRatePensionContribution)} over rateloftet regnes som hovedstol uden fradrag. Flytter dit pensionsselskab beløbet til livrente, skal du indtaste det under Livrente i stedet.`
         : "";
     lifeAnnuityLimitMessage.hidden =
       !calculation.lifeAnnuityContributionLimitExceeded;
