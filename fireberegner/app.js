@@ -1652,13 +1652,13 @@
   const HOLDS_WORDS = [
     "Dristig",
     "Dristig",
-    "Optimistisk",
+    "Dristig",
     "Optimistisk",
     "Optimistisk",
     "Realistisk",
     "Pragmatisk",
     "Pragmatisk",
-    "Pragmatisk",
+    "Forsigtig",
     "Forsigtig",
     "Forsigtig",
   ];
