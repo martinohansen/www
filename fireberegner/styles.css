@@ -928,9 +928,11 @@
   margin: 0 0 var(--space-2);
 }
 
+/* The columns have no gap and pad toward the divider instead, so the
+   divider sits in the middle of the card. */
 .result-card h2.result-ages {
   display: grid;
-  gap: var(--space-4);
+  gap: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: var(--space-4);
 }
@@ -948,6 +950,10 @@
 
 .result-age[hidden] {
   display: none;
+}
+
+.result-age:has(+ .result-age:not([hidden])) {
+  padding-right: var(--space-4);
 }
 
 .result-age + .result-age {

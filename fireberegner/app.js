@@ -1648,16 +1648,39 @@
   let historyJobId = 0;
   let historyTimer = null;
 
-  function holdsText(share) {
-    // Rounding down keeps "N ud af 10" true: the plan holds in at least
-    // that many of every ten paths.
-    return `Holder i ${Math.floor(share * 10 + 1e-9)} ud af 10 forløb`;
+  // The word for an age follows how many of ten paths it holds in.
+  const HOLDS_WORDS = [
+    "Dristig",
+    "Dristig",
+    "Optimistisk",
+    "Optimistisk",
+    "Optimistisk",
+    "Realistisk",
+    "Sandsynlig",
+    "Sandsynlig",
+    "Sandsynlig",
+    "Forsigtig",
+    "Forsigtig",
+  ];
+
+  // 0 and 10 of 10 are kept for no path and every path, so a share that
+  // rounds to them still shows that some paths fail or hold.
+  function pathsOfTen(share) {
+    const rounded = Math.round(share * 10);
+    return share > 0 && share < 1 ? Math.min(9, Math.max(1, rounded)) : rounded;
+  }
+
+  function showHolds(prefix, share) {
+    const paths = pathsOfTen(share);
+    setText(`${prefix}-label`, HOLDS_WORDS[paths]);
+    setText(`${prefix}-holds`, `Holder i ${paths} ud af 10 forløb`);
   }
 
   function showHistory(row, expectedAge) {
-    setText("result-fire-holds", holdsText(row.successRate));
+    showHolds("result-fire", row.successRate);
     const target = row.targetFireAges[0];
     if (target.fireAge === null) {
+      setText("result-careful-label", "Forsigtig");
       setText("result-careful-age", "—");
       setText(
         "result-careful-holds",
@@ -1672,7 +1695,7 @@
         ? { age: expectedAge, share: row.successRate }
         : { age: target.fireAge, share: target.successRate };
     setText("result-careful-age", `${ages.format(careful.age)} år`);
-    setText("result-careful-holds", holdsText(careful.share));
+    showHolds("result-careful", careful.share);
   }
 
   // The centered historical test can take a second, so it runs in a worker once the
@@ -1687,6 +1710,7 @@
     document.querySelector("#result-history-note").hidden = !fire;
     resultAges.classList.toggle("is-updating", Boolean(fire));
     if (!fire) {
+      setText("result-fire-label", "Forventet");
       setText("result-fire-holds", "");
       return;
     }
