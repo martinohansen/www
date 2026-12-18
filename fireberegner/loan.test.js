@@ -95,6 +95,31 @@ marginCall.planRows.forEach((row) => {
   }
 });
 
+// A forced sale is taxed on top of the gain from the same year's
+// withdrawal, so the 27 % bracket is used once a year.
+function shareIncomeTax(gain) {
+  return Math.min(gain, 79400) * 0.27 + Math.max(0, gain - 79400) * 0.42;
+}
+const forcedSale = calculateFire(
+  { ...inputs, returnStrategy: "securitiesLoan" },
+  asOfDate,
+  { fireYear: 20, loanShare: 0.5 },
+);
+const forcedSaleRows = forcedSale.planRows.filter(
+  (row) => row.marginCallSale > 0 && row.realizedFreeFundsGain > 0,
+);
+assert.ok(forcedSaleRows.length > 0);
+forcedSaleRows.forEach((row) => {
+  const gainShare = 1 - row.freeFundsCostBasis / row.freeFunds;
+  const forcedSaleGain = row.marginCallSale * gainShare;
+  assertClose(
+    row.marginCallTax,
+    shareIncomeTax(row.realizedFreeFundsGain + forcedSaleGain) -
+      shareIncomeTax(row.realizedFreeFundsGain),
+    1,
+  );
+});
+
 assert.throws(
   () =>
     calculateFire(

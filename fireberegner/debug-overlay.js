@@ -439,7 +439,7 @@
       return;
     }
     workers[channel]?.terminate();
-    const worker = new Worker("./scenario-worker.js?v=20261218-2");
+    const worker = new Worker("./scenario-worker.js?v=20261219-1");
     workers[channel] = worker;
     const currentJob = (jobId += 1);
     statusNode.textContent = "Beregner …";

@@ -2,7 +2,7 @@
 // debug panel.
 importScripts(
   "./life-annuity.js?v=20260905-2",
-  "./calculations.js?v=20261216-1",
+  "./calculations.js?v=20261219-1",
   "./historical-returns.js?v=20261215-1",
   "./world-returns.js?v=20261215-1",
   "./scenarios.js?v=20261218-1",

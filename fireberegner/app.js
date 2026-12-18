@@ -1057,7 +1057,7 @@
 
     try {
       for (let index = 0; index < workerCount; index += 1) {
-        workers.push(new Worker("./optimization-worker.js?v=20261216-1"));
+        workers.push(new Worker("./optimization-worker.js?v=20261219-1"));
       }
 
       const calculationTime = Date.now();
@@ -1737,7 +1737,7 @@
     });
   }
 
-  const HISTORY_WORKER_URL = "./scenario-worker.js?v=20261218-2";
+  const HISTORY_WORKER_URL = "./scenario-worker.js?v=20261219-1";
   const resultAges = document.querySelector("#result-heading");
   const holdsPlaceholder = "Holder i … ud af 10 forløb";
   let historyWorker = null;

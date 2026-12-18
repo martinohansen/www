@@ -533,7 +533,14 @@
     return tax;
   }
 
-  function calculateFreeFundsSale(balance, costBasis, withdrawal) {
+  // priorTaxableGain is the gain already realized in the same year. A
+  // second sale continues in the tax bracket where the first one stopped.
+  function calculateFreeFundsSale(
+    balance,
+    costBasis,
+    withdrawal,
+    priorTaxableGain = 0,
+  ) {
     if (balance <= 0 || withdrawal <= 0) {
       return {
         realizedGain: 0,
@@ -546,7 +553,9 @@
     const usedCostBasis = costBasis * soldShare;
     const realizedGain = withdrawal - usedCostBasis;
     const taxableGain = Math.max(0, realizedGain);
-    const tax = calculateShareIncomeTax(taxableGain);
+    const tax =
+      calculateShareIncomeTax(priorTaxableGain + taxableGain) -
+      calculateShareIncomeTax(priorTaxableGain);
     const remainingCostBasis =
       soldShare >= 1 - CALCULATION_TOLERANCE
         ? 0
@@ -1461,7 +1470,7 @@
 
     // A margin call forces a sale of pledged free funds until the loan is
     // within the bank's lending value again. ASK cannot be pledged.
-    function marginCallSale(balances, costBasis, loan) {
+    function marginCallSale(balances, costBasis, loan, priorTaxableGain) {
       const collateral =
         balances[FREE_FUNDS_REALIZATION] + balances[FREE_FUNDS_INVENTORY];
       if (loan <= loanToValueLimit * collateral + MONEY_TOLERANCE) {
@@ -1476,6 +1485,7 @@
           balances[FREE_FUNDS_REALIZATION],
           costBasis,
           realization,
+          priorTaxableGain,
         );
         return {
           gross,
@@ -1695,6 +1705,7 @@
               balancesAfterWithdrawals,
               costBasisAfterWithdrawals,
               loanAfterPayments,
+              Math.max(0, freeFundsSale.realizedGain),
             )
           : null;
         if (marginCall) {
