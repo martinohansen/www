@@ -19,7 +19,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../assets/calculator.css" />
-    <link rel="stylesheet" href="./styles.css?v=20261218-5" />
+    <link rel="stylesheet" href="./styles.css?v=20261218-7" />
     <script
       src="https://cdn.counter.dev/script.js"
       data-id="4095a605-a908-4fd5-bf8f-5900185e9a73"
@@ -1093,7 +1093,21 @@
             </div>
 
             <details class="projection-card">
-              <summary>Se op- og nedsparing år for år</summary>
+              <summary>
+                Se op- og nedsparing år for år
+                <button
+                  id="download-projection"
+                  class="projection-download"
+                  type="button"
+                  title="Hent tabellen som CSV"
+                  aria-label="Hent tabellen som CSV"
+                >
+                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M9 2.5v9M5.5 8l3.5 3.5L12.5 8" />
+                    <path d="M3.5 13.5v2h11v-2" />
+                  </svg>
+                </button>
+              </summary>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -1530,7 +1544,7 @@
     <script src="./life-annuity.js?v=20260905-2"></script>
     <script src="./calculations.js?v=20261216-1"></script>
     <script src="./plan-code.js?v=20261216-1"></script>
-    <script src="./app.js?v=20261218-11"></script>
+    <script src="./app.js?v=20261218-13"></script>
     <script src="./debug-overlay.js?v=20261218-14"></script>
   </body>
 </html>

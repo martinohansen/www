@@ -1277,6 +1277,95 @@
       </tr>`;
   }
 
+  let latestProjection = null;
+
+  // The CSV holds the year table as plain numbers, so a spreadsheet can
+  // calculate with it. It uses semicolons and decimal commas, which Danish
+  // spreadsheet settings read as numbers.
+  function projectionCsv({ rows, freeFundsInventoryShare, showsLoan }) {
+    const kroner = (value) => String(Math.round(value));
+    const points = (rate) =>
+      Number.isFinite(rate) ? (rate * 100).toFixed(2).replace(".", ",") : "";
+    const isoDate = (date) =>
+      [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+      ].join("-");
+    const columns = [
+      ["Dato", (row) => isoDate(row.date)],
+      ["Alder", (row) => String(row.age)],
+      ["Fase", (row) => row.phase],
+      ["Afkast %", (row) => points(row.averageReturnRate)],
+      ["Ratepension", (row) => kroner(row.ratePension)],
+      ["Livrentedepot", (row) => kroner(row.lifeAnnuityDepotValue)],
+      ["Livrenteudb.", (row) => kroner(row.lifeAnnuityWithdrawal)],
+      ["Aldersopsparing", (row) => kroner(row.ageSavings)],
+      ["Frie midler", (row) => kroner(row.freeFunds)],
+      ["Aktiesparekonto", (row) => kroner(row.ask)],
+      ["Samlet depotværdi", (row) => kroner(row.totalDepotValue)],
+      ["Indbetaling", (row) => kroner(row.contribution)],
+      ["Brutto-udb.", (row) => kroner(row.withdrawal)],
+      [
+        "Netto-udb.",
+        (row) => kroner(row.netWithdrawal + row.loanDraw - row.loanRepayment),
+      ],
+      ...(showsLoan
+        ? [
+            ["Lån", (row) => kroner(row.loanBalance)],
+            [
+              "Optag/afdrag",
+              (row) =>
+                kroner(
+                  row.loanDraw - row.loanRepayment - row.loanInterestCreditUsed,
+                ),
+            ],
+            [
+              "Belåningsgrad %",
+              (row) => (row.loanToValue === null ? "" : points(row.loanToValue)),
+            ],
+          ]
+        : []),
+      [
+        "Lagerskat",
+        (row) =>
+          freeFundsInventoryShare > 0 && row.phase !== "Slut"
+            ? kroner(row.annualFreeFundsTax)
+            : "",
+      ],
+      [
+        "Effektiv skat %",
+        (row) => (row.withdrawal ? points(row.effectiveWithdrawalTaxRate) : ""),
+      ],
+      ["Udb. fra", (row) => (row.withdrawalSource === "—" ? "" : row.withdrawalSource)],
+    ];
+    const cell = (value) =>
+      /[";\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    return [
+      columns.map(([title]) => cell(title)).join(";"),
+      ...rows.map((row) =>
+        columns.map(([, value]) => cell(value(row) ?? "")).join(";"),
+      ),
+    ].join("\r\n");
+  }
+
+  function downloadProjection(event) {
+    // The button sits in the summary, so a click must not fold the table.
+    event.preventDefault();
+    if (!latestProjection) {
+      return;
+    }
+    // The byte order mark lets spreadsheets read æ, ø and å as UTF-8.
+    const blob = new Blob(["\ufeff", projectionCsv(latestProjection)], {
+      type: "text/csv;charset=utf-8",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "fire-op-og-nedsparing.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
   function pointPath(points) {
     return points
       .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`)
@@ -1969,6 +2058,11 @@
         rowMarkup(row, inputs.freeFundsInventoryShare, showsLoan),
       )
       .join("");
+    latestProjection = {
+      rows: calculation.planRows,
+      freeFundsInventoryShare: inputs.freeFundsInventoryShare,
+      showsLoan,
+    };
     markContributionLimit(
       "annualAgeSavingsContribution",
       calculation.ageSavingsContributionLimitExceeded,
@@ -2058,6 +2152,9 @@
   // The debug panel reads the plan from the form without changing it.
   window.FireApp = Object.freeze({ readInputs });
   applyOptimizationButton.addEventListener("click", applyOptimization);
+  document
+    .querySelector("#download-projection")
+    .addEventListener("click", downloadProjection);
   contributionLockButtons.forEach((button) => {
     button.addEventListener("click", () => toggleContributionLock(button));
   });

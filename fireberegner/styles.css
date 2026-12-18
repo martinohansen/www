@@ -1499,6 +1499,37 @@
   stroke-width: 1;
 }
 
+/* The negative margins keep the 32px tap area from making the folded
+   summary taller than the other disclosure rows. */
+.projection-download {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 32px;
+  justify-content: center;
+  margin: -7px -8px -7px auto;
+  padding: 0;
+  width: 32px;
+}
+
+.projection-download:hover {
+  color: var(--green);
+}
+
+.projection-download svg {
+  fill: none;
+  height: 17px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+  width: 17px;
+}
+
 .projection-card {
   background: var(--surface);
   border: 1px solid var(--line);
