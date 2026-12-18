@@ -914,12 +914,6 @@
   padding: var(--space-8);
 }
 
-.result-card > header p {
-  font-size: var(--text-body-md-size);
-  line-height: var(--text-body-md-line);
-  margin: 0 0 var(--space-4);
-}
-
 .result-card h2 {
   font-size: var(--text-display-lg-size);
   font-weight: var(--weight-bold);
